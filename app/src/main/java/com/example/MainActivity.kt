@@ -38,6 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ui.components.tvFocusHighlight
 import com.example.ui.screens.BadgesScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.HomeScreen
@@ -75,6 +76,7 @@ fun BilsemApp(
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_HOME
 
     val homeUiState by viewModel.homeUiState.collectAsStateWithLifecycle()
+    val studyState by viewModel.studyState.collectAsStateWithLifecycle()
     val gameState by viewModel.gameState.collectAsStateWithLifecycle()
 
     val showMainChrome = currentRoute == ROUTE_HOME ||
@@ -109,7 +111,9 @@ fun BilsemApp(
                                 )
                             },
                             label = { Text(stringResource(R.string.nav_home)) },
-                            modifier = Modifier.testTag("nav_home_tab")
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 14.dp)
+                                .testTag("nav_home_tab")
                         )
                         NavigationBarItem(
                             selected = currentRoute == ROUTE_STUDY,
@@ -122,7 +126,9 @@ fun BilsemApp(
                                 )
                             },
                             label = { Text(stringResource(R.string.nav_study)) },
-                            modifier = Modifier.testTag("nav_study_tab")
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 14.dp)
+                                .testTag("nav_study_tab")
                         )
                         NavigationBarItem(
                             selected = currentRoute == ROUTE_BADGES,
@@ -135,7 +141,9 @@ fun BilsemApp(
                                 )
                             },
                             label = { Text(stringResource(R.string.nav_badges)) },
-                            modifier = Modifier.testTag("nav_badges_tab")
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 14.dp)
+                                .testTag("nav_badges_tab")
                         )
                     }
                 }
@@ -159,7 +167,9 @@ fun BilsemApp(
                                 )
                             },
                             label = { Text(stringResource(R.string.nav_home)) },
-                            modifier = Modifier.testTag("rail_home_tab")
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 14.dp)
+                                .testTag("rail_home_tab")
                         )
                         NavigationRailItem(
                             selected = currentRoute == ROUTE_STUDY,
@@ -172,7 +182,9 @@ fun BilsemApp(
                                 )
                             },
                             label = { Text(stringResource(R.string.nav_study)) },
-                            modifier = Modifier.testTag("rail_study_tab")
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 14.dp)
+                                .testTag("rail_study_tab")
                         )
                         NavigationRailItem(
                             selected = currentRoute == ROUTE_BADGES,
@@ -185,7 +197,9 @@ fun BilsemApp(
                                 )
                             },
                             label = { Text(stringResource(R.string.nav_badges)) },
-                            modifier = Modifier.testTag("rail_badges_tab")
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 14.dp)
+                                .testTag("rail_badges_tab")
                         )
                     }
                 }
@@ -200,12 +214,13 @@ fun BilsemApp(
                             uiState = homeUiState,
                             onSelectLevel = viewModel::selectCategoryLevel,
                             onSelectQuestionCount = viewModel::selectQuestionCount,
+                            onSelectMixedDifficulty = viewModel::selectMixedDifficulty,
                             onStartCategory = { category, level ->
                                 viewModel.startCategoryGame(category, level)
                                 navController.navigate(ROUTE_GAME)
                             },
-                            onStartMixedExam = {
-                                viewModel.startMixedExam()
+                            onStartMixedExam = { pastOnly ->
+                                viewModel.startMixedExam(pastOnly)
                                 navController.navigate(ROUTE_GAME)
                             }
                         )
@@ -213,10 +228,12 @@ fun BilsemApp(
 
                     composable(ROUTE_STUDY) {
                         StudyBankScreen(
-                            studyQuestions = viewModel.studyBankQuestions,
+                            studyState = studyState,
+                            onUpdateFilters = viewModel::updateStudyFilters,
+                            onJumpToQuestionNumber = viewModel::jumpToStudyQuestionNumber,
+                            onClearJump = viewModel::clearJumpedStudyQuestion,
                             onSpeakText = viewModel::speakQuestion,
-                            onPracticeCategory = { category ->
-                                val lvl = homeUiState.selectedLevelByCategory[category.id] ?: 1
+                            onPracticeCategory = { category, lvl ->
                                 viewModel.startCategoryGame(category, lvl)
                                 navController.navigate(ROUTE_GAME)
                             }

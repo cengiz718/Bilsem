@@ -88,6 +88,8 @@ class ProgressRepository(private val dao: ProgressDao) {
             "memory" -> if (correctCount >= 4) unlock("memory_hero")
             "part_whole" -> if (correctCount >= 4) unlock("part_whole_master")
             "coding" -> if (correctCount >= 4) unlock("coding_wizard")
+            "rotation" -> if (correctCount >= 4) unlock("rotation_master")
+            "cube_counting" -> if (correctCount >= 4) unlock("cube_counter")
         }
 
         return newlyUnlocked

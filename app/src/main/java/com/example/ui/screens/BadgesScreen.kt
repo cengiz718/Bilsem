@@ -41,6 +41,7 @@ import com.example.R
 import com.example.domain.BadgeCatalog
 import com.example.domain.BadgeInfo
 import com.example.domain.BilsemCategory
+import com.example.ui.components.tvFocusHighlight
 import com.example.ui.theme.AmberSecondary
 import com.example.ui.viewmodel.HomeUiState
 
@@ -243,7 +244,9 @@ private fun BadgeCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.alpha(if (unlocked) 1f else 0.65f),
+        modifier = modifier
+            .tvFocusHighlight(cornerRadius = 14.dp)
+            .alpha(if (unlocked) 1f else 0.65f),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = if (unlocked) MaterialTheme.colorScheme.surface

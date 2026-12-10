@@ -16,6 +16,20 @@ import com.example.ui.theme.PlumViolet
 import com.example.ui.theme.SkyContainer
 import com.example.ui.theme.SkyCyan
 
+enum class DifficultyLevel(val levelInt: Int, val labelTr: String) {
+    EASY(1, "Kolay"),
+    MEDIUM(2, "Orta"),
+    HARD(3, "Zor");
+
+    companion object {
+        fun fromInt(level: Int): DifficultyLevel = when (level) {
+            1 -> EASY
+            2 -> MEDIUM
+            else -> HARD
+        }
+    }
+}
+
 enum class BilsemCategory(
     val id: String,
     val titleTr: String,
@@ -78,6 +92,20 @@ enum class BilsemCategory(
         subtitleTr = "Sembollerin gizli şifresini bul",
         accentColor = PlumViolet,
         containerColor = PlumContainer
+    ),
+    ROTATION(
+        id = "rotation",
+        titleTr = "Şekli Döndürme",
+        subtitleTr = "Dönüş sonrası şekli hayal et",
+        accentColor = SkyCyan,
+        containerColor = SkyContainer
+    ),
+    CUBE_COUNTING(
+        id = "cube_counting",
+        titleTr = "Küp Sayma",
+        subtitleTr = "3 boyutlu küpleri say",
+        accentColor = OrangeWarm,
+        containerColor = OrangeContainer
     )
 }
 
@@ -153,7 +181,19 @@ sealed interface VisualTile {
         val isShadow: Boolean,
         val mirrorX: Boolean = false,
         val missingDetail: Boolean = false,
-        val extraDetail: Boolean = false
+        val extraDetail: Boolean = false,
+        val rotationDeg: Float = 0f
+    ) : VisualTile
+
+    data class CubeStack(
+        val gridSize: Int,
+        val heights: List<Int>,
+        val color: TileColor
+    ) : VisualTile
+
+    data class NumberBadge(
+        val number: Int,
+        val color: TileColor
     ) : VisualTile
 }
 
@@ -175,18 +215,26 @@ sealed interface PuzzlePromptVisual {
     data class PartWholeQuilt(
         val fullRows: Int,
         val fullCols: Int,
-        val cells: List<TileColor?> // null cells represent the missing bottom-right 2x2 block
+        val cells: List<TileColor?>
     ) : PuzzlePromptVisual
     data class VisualCipher(
         val legend: List<Pair<VisualTile, VisualTile>>,
         val promptItems: List<VisualTile>
     ) : PuzzlePromptVisual
+    data class RotationPrompt(
+        val source: VisualTile,
+        val rotationDeg: Int,
+        val directionLabel: String
+    ) : PuzzlePromptVisual
 }
 
 data class BilsemQuestion(
     val id: String,
+    val questionNumber: Int = 1,
     val category: BilsemCategory,
     val level: Int,
+    val difficulty: DifficultyLevel = DifficultyLevel.fromInt(level),
+    val examStyleTag: String? = null,
     val questionText: String,
     val hintText: String,
     val explanationText: String,
@@ -219,6 +267,8 @@ object BadgeCatalog {
         BadgeInfo("memory_hero", "Hafıza Kahramanı", "Görsel hafızanla yıldızları topladın.", MintTertiary),
         BadgeInfo("part_whole_master", "Parça Ustası", "Bütün-parça desenlerini başarıyla tamamladın.", CobaltPrimary),
         BadgeInfo("coding_wizard", "Şifre Çözücü", "Görsel şifreleri ustaca çözdün.", PlumViolet),
+        BadgeInfo("rotation_master", "Döndürme Ustası", "Şekillerin dönüş yönünü doğru bildin.", SkyCyan),
+        BadgeInfo("cube_counter", "Küp Mühendisi", "3 boyutlu küpleri kusursuz saydın.", OrangeWarm),
         BadgeInfo("bilsem_champion", "BİLSEM Şampiyonu", "Karışık Deneme Sınavında yüksek puan aldın!", AmberSecondary)
     )
 }

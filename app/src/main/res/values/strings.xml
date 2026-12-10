@@ -8,9 +8,9 @@
     <string name="mixed_exam_subtitle">Tüm zeka alanlarından 10 soru çöz, yıldızları topla!</string>
     <string name="start_now">Hemen Başla</string>
     <string name="categories_heading">Zeka Alanları</string>
-    <string name="difficulty_level_1">Seviye 1</string>
-    <string name="difficulty_level_2">Seviye 2</string>
-    <string name="difficulty_level_3">Seviye 3</string>
+    <string name="difficulty_level_1">Kolay</string>
+    <string name="difficulty_level_2">Orta</string>
+    <string name="difficulty_level_3">Zor</string>
     <string name="stars_label">Yıldız</string>
     <string name="solved_label">Çözülen</string>
     <string name="streak_label">Seri</string>
@@ -47,7 +47,9 @@
     <string name="filter_all">Tümü</string>
     <string name="filter_wrong">Yanlışlarım</string>
     <string name="nav_study">Çözümlü</string>
-    <string name="study_title">Çözümlü Soru Bankası</string>
-    <string name="study_subtitle">Her BİLSEM alanından örnek soruları adım adım çözümleriyle incele.</string>
+    <string name="study_title">120.000+ Çözümlü Soru Bankası</string>
+    <string name="study_subtitle">Kolay, Orta, Zor ve Geçmiş Yıl BİLSEM tarzı tüm soruları çözümleriyle incele.</string>
     <string name="practice_this_area">Bu Alanda Test Çöz</string>
+    <string name="past_exam_title">Geçmiş Yıllar BİLSEM Tarzı</string>
+    <string name="past_exam_subtitle">2018–2025 BİLSEM 1. sınıf sınav soru kalıplarından özel karma sınav!</string>
 </resources>

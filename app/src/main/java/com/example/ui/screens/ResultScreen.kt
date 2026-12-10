@@ -47,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.BadgeCatalog
 import com.example.ui.components.ConfettiOverlay
+import com.example.ui.components.tvFocusHighlight
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberSecondary
 import com.example.ui.theme.OnAmberContainer
@@ -77,7 +80,11 @@ fun ResultScreen(
     }
 
     var animateStars by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { animateStars = true }
+    val reviewFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        animateStars = true
+        runCatching { reviewFocusRequester.requestFocus() }
+    }
     val starScale by animateFloatAsState(
         targetValue = if (animateStars) 1f else 0.4f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
@@ -217,6 +224,8 @@ fun ResultScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
+                    .focusRequester(reviewFocusRequester)
+                    .tvFocusHighlight(cornerRadius = 16.dp)
                     .testTag("review_solutions_button"),
                 shape = RoundedCornerShape(16.dp)
             ) {
@@ -233,6 +242,7 @@ fun ResultScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
+                    .tvFocusHighlight(cornerRadius = 16.dp)
                     .testTag("play_again_button"),
                 shape = RoundedCornerShape(16.dp)
             ) {
@@ -249,6 +259,7 @@ fun ResultScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
+                    .tvFocusHighlight(cornerRadius = 16.dp)
                     .testTag("back_home_button"),
                 shape = RoundedCornerShape(16.dp)
             ) {

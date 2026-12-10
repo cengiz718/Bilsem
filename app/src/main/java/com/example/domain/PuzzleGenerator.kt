@@ -4,6 +4,10 @@ import kotlin.random.Random
 
 object PuzzleGenerator {
 
+    const val QUESTIONS_PER_CATEGORY_PER_DIFFICULTY = 4_000
+    const val QUESTIONS_PER_CATEGORY = QUESTIONS_PER_CATEGORY_PER_DIFFICULTY * 3 // 12,000
+    const val TOTAL_QUESTION_BANK_SIZE = QUESTIONS_PER_CATEGORY * 10 // 120,000
+
     private val basicShapes = listOf(
         ShapeKind.CIRCLE,
         ShapeKind.SQUARE,
@@ -14,8 +18,57 @@ object PuzzleGenerator {
         ShapeKind.HEART
     )
 
+    private val asymmetricFigures = listOf(
+        SilhouetteFigure.ROCKET,
+        SilhouetteFigure.SAILBOAT,
+        SilhouetteFigure.TRAIN,
+        SilhouetteFigure.FISH,
+        SilhouetteFigure.AIRPLANE,
+        SilhouetteFigure.CASTLE,
+        SilhouetteFigure.CAT,
+        SilhouetteFigure.UMBRELLA
+    )
+
     private val allColors = TileColor.entries
     private val optionLabels = listOf("A", "B", "C", "D")
+    private val pastExamYears = listOf(
+        "2018 BİLSEM Tarzı",
+        "2019 BİLSEM Tarzı",
+        "2021 BİLSEM Tarzı",
+        "2022 BİLSEM Tarzı",
+        "2023 BİLSEM Tarzı",
+        "2024 BİLSEM Tarzı",
+        "2025 BİLSEM Tarzı"
+    )
+
+    fun generateQuestionAt(globalIndex: Int): BilsemQuestion {
+        val safeIdx = ((globalIndex % TOTAL_QUESTION_BANK_SIZE) + TOTAL_QUESTION_BANK_SIZE) % TOTAL_QUESTION_BANK_SIZE
+        val categories = BilsemCategory.entries
+        val catIdx = safeIdx / QUESTIONS_PER_CATEGORY
+        val withinCat = safeIdx % QUESTIONS_PER_CATEGORY
+        val diffIdx = withinCat / QUESTIONS_PER_CATEGORY_PER_DIFFICULTY
+        val variantId = withinCat % QUESTIONS_PER_CATEGORY_PER_DIFFICULTY
+
+        val category = categories[catIdx]
+        val level = diffIdx + 1
+        val isPastExamArchetype = (variantId % 8 == 0)
+        val examTag = if (isPastExamArchetype) {
+            pastExamYears[(safeIdx / 8) % pastExamYears.size]
+        } else {
+            null
+        }
+
+        val mixedSeed = mix64(safeIdx.toLong() + -0x61C8864680B583EBL)
+        val rng = Random(mixedSeed)
+        val raw = generateSingle(category, level, variantId, rng)
+
+        return raw.copy(
+            id = "q_${safeIdx + 1}",
+            questionNumber = safeIdx + 1,
+            difficulty = DifficultyLevel.fromInt(level),
+            examStyleTag = examTag
+        )
+    }
 
     fun generateCategorySession(
         category: BilsemCategory,
@@ -24,14 +77,17 @@ object PuzzleGenerator {
         seed: Long = System.currentTimeMillis()
     ): List<BilsemQuestion> {
         val rng = Random(seed)
+        val catOffset = category.ordinal * QUESTIONS_PER_CATEGORY
+        val diffOffset = (level.coerceIn(1, 3) - 1) * QUESTIONS_PER_CATEGORY_PER_DIFFICULTY
         val seenSignatures = HashSet<String>()
         val results = mutableListOf<BilsemQuestion>()
         var attempt = 0
-        while (results.size < count && attempt < count * 5) {
-            val q = generateSingle(category, level, attempt, rng)
+        while (results.size < count && attempt < count * 6) {
+            val variantId = rng.nextInt(QUESTIONS_PER_CATEGORY_PER_DIFFICULTY)
+            val q = generateQuestionAt(catOffset + diffOffset + variantId)
             val sig = "${q.promptVisual}|${q.options[q.correctOptionIndex]}"
-            if (seenSignatures.add(sig) || attempt >= count * 3) {
-                results.add(q.copy(id = "${category.id}_${level}_${results.size}"))
+            if (seenSignatures.add(sig) || attempt >= count * 4) {
+                results.add(q)
             }
             attempt++
         }
@@ -39,6 +95,8 @@ object PuzzleGenerator {
     }
 
     fun generateMixedExam(
+        difficultyFilter: DifficultyLevel? = null,
+        pastExamOnly: Boolean = false,
         count: Int = 20,
         seed: Long = System.currentTimeMillis()
     ): List<BilsemQuestion> {
@@ -46,36 +104,73 @@ object PuzzleGenerator {
         val categories = BilsemCategory.entries
         val seenSignatures = HashSet<String>()
         val results = mutableListOf<BilsemQuestion>()
-        var idx = 0
-        while (results.size < count && idx < count * 4) {
+        var attempt = 0
+        while (results.size < count && attempt < count * 6) {
             val cat = categories[results.size % categories.size]
-            val progressFrac = results.size.toFloat() / count.coerceAtLeast(1)
-            val level = when {
-                progressFrac < 0.35f -> 1
-                progressFrac < 0.72f -> 2
-                else -> 3
+            val level = difficultyFilter?.levelInt ?: run {
+                val frac = results.size.toFloat() / count.coerceAtLeast(1)
+                when {
+                    frac < 0.34f -> 1
+                    frac < 0.70f -> 2
+                    else -> 3
+                }
             }
-            val q = generateSingle(cat, level, idx, rng)
+            val rawVariant = rng.nextInt(QUESTIONS_PER_CATEGORY_PER_DIFFICULTY)
+            val variantId = if (pastExamOnly) (rawVariant / 8) * 8 else rawVariant
+            val globalIdx = cat.ordinal * QUESTIONS_PER_CATEGORY +
+                (level - 1) * QUESTIONS_PER_CATEGORY_PER_DIFFICULTY +
+                variantId
+            val q = generateQuestionAt(globalIdx)
             val sig = "${q.promptVisual}|${q.options[q.correctOptionIndex]}"
-            if (seenSignatures.add(sig) || idx >= count * 2) {
-                results.add(q.copy(id = "mix_${results.size}_${cat.id}"))
+            if (seenSignatures.add(sig) || attempt >= count * 4) {
+                results.add(q)
             }
-            idx++
+            attempt++
         }
         return results
     }
 
-    fun generateStudyBankSamples(): List<BilsemQuestion> {
-        val rng = Random(202612L)
-        val list = mutableListOf<BilsemQuestion>()
-        BilsemCategory.entries.forEachIndexed { catIdx, category ->
-            for (level in 1..3) {
-                // Memory study bank items should show their study board directly in review mode
-                val q = generateSingle(category, level, catIdx * 10 + level, rng)
-                list.add(q.copy(id = "study_${category.id}_$level", isMemoryPhaseQuestion = false))
-            }
+    fun getStudyBankPage(
+        category: BilsemCategory?,
+        difficulty: DifficultyLevel?,
+        pastExamOnly: Boolean,
+        pageIndex: Int,
+        pageSize: Int = 20
+    ): Pair<List<BilsemQuestion>, Int> {
+        val matchingCats = if (category != null) listOf(category) else BilsemCategory.entries
+        val matchingDiffs = if (difficulty != null) listOf(difficulty.levelInt) else listOf(1, 2, 3)
+        val variantsPerSlot = if (pastExamOnly) QUESTIONS_PER_CATEGORY_PER_DIFFICULTY / 8 else QUESTIONS_PER_CATEGORY_PER_DIFFICULTY
+        val totalCount = matchingCats.size * matchingDiffs.size * variantsPerSlot
+        if (totalCount == 0) return emptyList<BilsemQuestion>() to 0
+
+        val startRank = (pageIndex.coerceAtLeast(0) * pageSize).coerceAtMost(totalCount)
+        val endRank = (startRank + pageSize).coerceAtMost(totalCount)
+        val perDiffBlock = matchingDiffs.size * variantsPerSlot
+
+        val items = (startRank until endRank).map { rank ->
+            val catSlot = rank / perDiffBlock
+            val rem = rank % perDiffBlock
+            val diffSlot = rem / variantsPerSlot
+            val varSlot = rem % variantsPerSlot
+
+            val cat = matchingCats[catSlot]
+            val level = matchingDiffs[diffSlot]
+            val variantId = if (pastExamOnly) varSlot * 8 else varSlot
+            val globalIdx = cat.ordinal * QUESTIONS_PER_CATEGORY +
+                (level - 1) * QUESTIONS_PER_CATEGORY_PER_DIFFICULTY +
+                variantId
+
+            // In study bank, show memory board directly (isMemoryPhaseQuestion = false)
+            generateQuestionAt(globalIdx).copy(isMemoryPhaseQuestion = false)
         }
-        return list
+        return items to totalCount
+    }
+
+    private fun mix64(zInput: Long): Long {
+        var z = zInput
+        z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L
+        z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L
+        return z xor (z ushr 31)
     }
 
     private fun generateSingle(
@@ -92,6 +187,8 @@ object PuzzleGenerator {
         BilsemCategory.MEMORY -> generateMemoryQuestion(level, idx, rng)
         BilsemCategory.PART_WHOLE -> generatePartWholeQuestion(level, idx, rng)
         BilsemCategory.CODING -> generateCodingQuestion(level, idx, rng)
+        BilsemCategory.ROTATION -> generateRotationQuestion(level, idx, rng)
+        BilsemCategory.CUBE_COUNTING -> generateCubeCountingQuestion(level, idx, rng)
     }
 
     private fun tokenDesc(t: ShapeToken): String {
@@ -136,7 +233,6 @@ object PuzzleGenerator {
                         distractors.addAll(listOf(b, ShapeToken(shapes[2], colors[1]), ShapeToken(a.shape, colors[2])))
                     }
                     else -> {
-                        // Dot count 1, 2, 3, 1, 2, 3
                         val s = shapes[0]
                         val c = colors[0]
                         sequence = listOf(1, 2, 3, 1, 2, 3).map { d -> ShapeToken(s, c, innerDots = d) }
@@ -154,7 +250,7 @@ object PuzzleGenerator {
                 when (idx % 3) {
                     0 -> {
                         val arrowColor = colors[0]
-                        val startRot = listOf(0f, 90f, 180f).random(rng)
+                        val startRot = listOf(0f, 90f, 180f, 270f).random(rng)
                         sequence = (0 until 6).map { k ->
                             ShapeToken(ShapeKind.ARROW, arrowColor, rotationDeg = (startRot + k * 90f) % 360f)
                         }
@@ -180,7 +276,6 @@ object PuzzleGenerator {
                         step2 = "2. Adım: İkinci grupta '${tokenDesc(b)}' sonrasında sıradaki '${tokenDesc(c)}' gelir."
                     }
                     else -> {
-                        // Solid / Outline alternation
                         val s0 = shapes[0]
                         val s1 = shapes[1]
                         val c0 = colors[0]
@@ -322,13 +417,15 @@ object PuzzleGenerator {
         } else {
             val s = listOf(shapes[0], shapes[1], shapes[2])
             val c = listOf(colors[0], colors[1], colors[2])
+            val useDots = idx % 2 == 1
             val cells = mutableListOf<VisualTile?>()
             lateinit var answer: ShapeToken
             for (r in 0 until 3) {
                 for (col in 0 until 3) {
                     val tok = ShapeToken(
                         shape = s[(r + col) % 3],
-                        color = c[(r + 2 * col) % 3]
+                        color = c[(r + 2 * col) % 3],
+                        innerDots = if (useDots) (col + 1) else 0
                     )
                     if (r == 2 && col == 2) {
                         answer = tok
@@ -339,10 +436,10 @@ object PuzzleGenerator {
                 }
             }
             val distractors = listOf(
-                ShapeToken(s[0], answer.color),
-                ShapeToken(answer.shape, c[0]),
-                ShapeToken(answer.shape, c[1]),
-                ShapeToken(s[2], c[2])
+                answer.copy(shape = s[0]),
+                answer.copy(color = c[0]),
+                answer.copy(color = c[1]),
+                if (useDots) answer.copy(innerDots = 1) else ShapeToken(s[2], c[2])
             ).distinct().filter { it != answer }
 
             val (options, correctIdx) = buildUniqueOptions(
@@ -423,19 +520,20 @@ object PuzzleGenerator {
             }
 
             idx % 2 == 0 -> {
+                val targetDots = (idx % 2) + 1
+                val oddDots = targetDots + 1
                 normalTiles = listOf(
-                    VisualTile.SingleShape(ShapeToken(shapes[0], colors[0], innerDots = 2)),
-                    VisualTile.SingleShape(ShapeToken(shapes[1], colors[1], innerDots = 2)),
-                    VisualTile.SingleShape(ShapeToken(shapes[2], colors[2], innerDots = 2))
+                    VisualTile.SingleShape(ShapeToken(shapes[0], colors[0], innerDots = targetDots)),
+                    VisualTile.SingleShape(ShapeToken(shapes[1], colors[1], innerDots = targetDots)),
+                    VisualTile.SingleShape(ShapeToken(shapes[2], colors[2], innerDots = targetDots))
                 )
-                oddTile = VisualTile.SingleShape(ShapeToken(shapes[3], colors[3], innerDots = 3))
+                oddTile = VisualTile.SingleShape(ShapeToken(shapes[3], colors[3], innerDots = oddDots))
                 hint = "Şekillerin içindeki küçük noktaları say!"
-                step1 = "1. Adım: Üç şeklin içinde tam 2'şer adet beyaz nokta bulunuyor."
-                step2 = "2. Adım: Farklı olan şeklin içinde ise 3 nokta var."
+                step1 = "1. Adım: Üç şeklin içinde tam $targetDots adet beyaz nokta bulunuyor."
+                step2 = "2. Adım: Farklı olan şeklin içinde ise $oddDots nokta var."
             }
 
             else -> {
-                // 3 cards have 2 shapes (pair), 1 card has 3 shapes
                 normalTiles = listOf(
                     VisualTile.MultiShape(listOf(ShapeToken(shapes[0], colors[0]), ShapeToken(shapes[1], colors[1]))),
                     VisualTile.MultiShape(listOf(ShapeToken(shapes[2], colors[1]), ShapeToken(shapes[3], colors[2]))),
@@ -476,25 +574,26 @@ object PuzzleGenerator {
         val figures = SilhouetteFigure.entries.shuffled(rng)
         val targetFigure = figures[0]
         val otherFigure = figures[1]
+        val baseMirror = rng.nextBoolean()
 
-        val targetTile = VisualTile.CompositeSilhouette(targetFigure, isShadow = false)
-        val correctShadow = VisualTile.CompositeSilhouette(targetFigure, isShadow = true)
+        val targetTile = VisualTile.CompositeSilhouette(targetFigure, isShadow = false, mirrorX = baseMirror)
+        val correctShadow = VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = baseMirror)
 
         val distractors = when (level) {
             1 -> listOf(
-                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, missingDetail = true),
-                VisualTile.CompositeSilhouette(otherFigure, isShadow = true),
+                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = baseMirror, missingDetail = true),
+                VisualTile.CompositeSilhouette(otherFigure, isShadow = true, mirrorX = baseMirror),
                 VisualTile.CompositeSilhouette(figures[2], isShadow = true)
             )
             2 -> listOf(
-                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, missingDetail = true),
-                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, extraDetail = true),
+                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = baseMirror, missingDetail = true),
+                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = baseMirror, extraDetail = true),
                 VisualTile.CompositeSilhouette(otherFigure, isShadow = true)
             )
             else -> listOf(
-                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = true),
-                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, missingDetail = true),
-                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, extraDetail = true)
+                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = !baseMirror),
+                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = baseMirror, missingDetail = true),
+                VisualTile.CompositeSilhouette(targetFigure, isShadow = true, mirrorX = baseMirror, extraDetail = true)
             )
         }
 
@@ -532,15 +631,20 @@ object PuzzleGenerator {
 
         val sourceCells = MutableList<TileColor?>(rows * cols) { null }
         if (rows == 2 && cols == 2) {
-            sourceCells[0] = c1
-            sourceCells[2] = c1
-            sourceCells[3] = c2
+            // 4 asymmetric 2x2 combinations
+            when (idx % 4) {
+                0 -> { sourceCells[0] = c1; sourceCells[2] = c1; sourceCells[3] = c2 }
+                1 -> { sourceCells[1] = c1; sourceCells[2] = c2; sourceCells[3] = c1 }
+                2 -> { sourceCells[0] = c2; sourceCells[1] = c1; sourceCells[2] = c1 }
+                else -> { sourceCells[0] = c1; sourceCells[3] = c2 }
+            }
         } else {
+            // Varied asymmetric 3x3 patterns
             sourceCells[0] = c1
             sourceCells[3] = c1
             sourceCells[4] = c2
-            sourceCells[7] = c2
             sourceCells[6] = c1
+            if (idx % 2 == 0) sourceCells[7] = c2 else sourceCells[1] = c2
             if (level == 3) sourceCells[2] = c2
         }
 
@@ -702,12 +806,10 @@ object PuzzleGenerator {
         val c1 = colors[1]
         val c2 = colors[2]
 
-        // 4x4 symmetric / rule-based quilt missing bottom-right 2x2 block!
         val fullGrid = MutableList(16) { c0 }
         val ruleDesc: String
         when (level) {
             1 -> {
-                // Checkerboard or Concentric frame
                 for (r in 0 until 4) {
                     for (c in 0 until 4) {
                         fullGrid[r * 4 + c] = if ((r + c) % 2 == 0) c0 else c1
@@ -716,7 +818,6 @@ object PuzzleGenerator {
                 ruleDesc = "Desen bir ${c0.trName}, bir ${c1.trName} dama tahtası gibi ilerliyor."
             }
             2 -> {
-                // Outer ring c0, inner 2x2 center c1
                 for (r in 0 until 4) {
                     for (c in 0 until 4) {
                         val isInner = (r in 1..2 && c in 1..2)
@@ -726,7 +827,6 @@ object PuzzleGenerator {
                 ruleDesc = "Ortadaki 4 kare ${c1.trName}, etrafındaki çerçeve karelerin tamamı ${c0.trName} renklidir."
             }
             else -> {
-                // 4-way diagonal symmetry + center accent
                 for (r in 0 until 4) {
                     for (c in 0 until 4) {
                         fullGrid[r * 4 + c] = when {
@@ -740,7 +840,6 @@ object PuzzleGenerator {
             }
         }
 
-        // Extract bottom-right 2x2 (rows 2..3, cols 2..3)
         val answerCells = listOf(
             fullGrid[2 * 4 + 2],
             fullGrid[2 * 4 + 3],
@@ -790,7 +889,6 @@ object PuzzleGenerator {
         val shapes = basicShapes.shuffled(rng)
         val colors = allColors.shuffled(rng)
 
-        // Legend maps 3 source shapes -> 3 target coded shapes
         val srcTokens = listOf(
             ShapeToken(shapes[0], colors[0]),
             ShapeToken(shapes[1], colors[1]),
@@ -814,12 +912,7 @@ object PuzzleGenerator {
             VisualTile.SingleShape(s) to VisualTile.SingleShape(c)
         }
 
-        val queryIndices = if (level <= 2) {
-            listOf(0, 1, 2).shuffled(rng)
-        } else {
-            listOf(2, 0, 1, 2).shuffled(rng).take(3)
-        }
-
+        val queryIndices = listOf(0, 1, 2).shuffled(rng)
         val promptItems = queryIndices.map { VisualTile.SingleShape(srcTokens[it]) }
         val correctSequence = queryIndices.map { codeTokens[it] }
 
@@ -838,7 +931,7 @@ object PuzzleGenerator {
         )
 
         val step1 = "1. Adım (Şifre Anahtarı): Yukarıdaki anahtardan her şeklin karşılığını sırayla bul."
-        val step2 = "2. Adım (Sıralama): İlk şekil '${tokenDesc(srcTokens[queryIndices[0]])}' → '${tokenDesc(correctSequence[0])}', ikinci şekil → '${tokenDesc(correctSequence[1])}', üçüncü şekil → '${tokenDesc(correctSequence[2])}' olur."
+        val step2 = "2. Adım (Sıralama): İlk şekil '${tokenDesc(srcTokens[queryIndices[0]])}' → '${tokenDesc(correctSequence[0])}', ikinci → '${tokenDesc(correctSequence[1])}', üçüncü → '${tokenDesc(correctSequence[2])}'."
         val resultLine = "Sonuç: Doğru şifre dizilimi ${optionLabels[correctIdx]} şıkkındadır."
 
         return BilsemQuestion(
@@ -850,6 +943,173 @@ object PuzzleGenerator {
             explanationText = "$step1 $step2",
             solutionSteps = listOf(step1, step2, resultLine),
             promptVisual = PuzzlePromptVisual.VisualCipher(legend, promptItems),
+            options = options,
+            correctOptionIndex = correctIdx
+        )
+    }
+
+    private fun generateRotationQuestion(level: Int, idx: Int, rng: Random): BilsemQuestion {
+        val colors = allColors.shuffled(rng)
+        val turnDeg = when (level) {
+            1 -> if (idx % 2 == 0) 90 else 180
+            2 -> listOf(90, 180, 270).random(rng)
+            else -> listOf(90, 270).random(rng)
+        }
+        val dirLabel = when (turnDeg) {
+            90 -> "90° Saat Yönünde Çevir"
+            180 -> "180° Yarım Tur Çevir"
+            else -> "90° Sola (Saat Yönü Tersi) Çevir"
+        }
+
+        if (level == 1) {
+            val figure = asymmetricFigures.random(rng)
+            val source = VisualTile.CompositeSilhouette(figure, isShadow = false, rotationDeg = 0f)
+            val answer = VisualTile.CompositeSilhouette(figure, isShadow = false, rotationDeg = turnDeg.toFloat())
+            val distractors = listOf(0f, 90f, 180f, 270f)
+                .filter { it != turnDeg.toFloat() }
+                .map { VisualTile.CompositeSilhouette(figure, isShadow = false, rotationDeg = it) }
+
+            val (options, correctIdx) = buildUniqueOptions(answer, distractors, rng)
+            val step1 = "1. Adım: ${figure.trName} resmini saat kadranı gibi hayal et."
+            val step2 = "2. Adım: '$dirLabel' komutu uygulandığında üst kısım ${if (turnDeg == 90) "sağa" else "aşağıya"} doğru bakar."
+            val resultLine = "Sonuç: Doğru döndürülmüş şekil ${optionLabels[correctIdx]} şıkkıdır."
+
+            return BilsemQuestion(
+                id = "rot_${level}_$idx",
+                category = BilsemCategory.ROTATION,
+                level = level,
+                questionText = "Bu şekli döndürürsek nasıl görünür?",
+                hintText = "Şeklin en uç kısmının nereye döneceğini parmağınla takip et!",
+                explanationText = "$step1 $step2",
+                solutionSteps = listOf(step1, step2, resultLine),
+                promptVisual = PuzzlePromptVisual.RotationPrompt(source, turnDeg, dirLabel),
+                options = options,
+                correctOptionIndex = correctIdx
+            )
+        } else {
+            // Rotate a 3x3 asymmetric L-shape / T-hook PixelPattern
+            val c1 = colors[0]
+            val c2 = colors[1]
+            val baseCells = MutableList<TileColor?>(9) { null }
+            baseCells[0] = c1; baseCells[3] = c1; baseCells[6] = c1; baseCells[7] = c2
+            if (level == 3) baseCells[2] = c2
+
+            fun rotateCellsCW(cells: List<TileColor?>, times: Int): List<TileColor?> {
+                var curr = cells
+                repeat(times) {
+                    val next = MutableList<TileColor?>(9) { null }
+                    for (r in 0 until 3) {
+                        for (c in 0 until 3) {
+                            next[c * 3 + (2 - r)] = curr[r * 3 + c]
+                        }
+                    }
+                    curr = next
+                }
+                return curr
+            }
+
+            val times = turnDeg / 90
+            val answerCells = rotateCellsCW(baseCells, times)
+            val distractors = listOf(1, 2, 3, 0)
+                .filter { it != times }
+                .map { VisualTile.PixelPattern(3, 3, rotateCellsCW(baseCells, it)) }
+
+            val sourceTile = VisualTile.PixelPattern(3, 3, baseCells)
+            val answerTile = VisualTile.PixelPattern(3, 3, answerCells)
+            val (options, correctIdx) = buildUniqueOptions(answerTile, distractors, rng)
+
+            val step1 = "1. Adım: ${c1.trName} renkli uzun çubuğun başlangıçta sol kenarda olduğuna dikkat et."
+            val step2 = "2. Adım: '$dirLabel' uygulandığında ${c1.trName} çubuk ve ${c2.trName} uç kare aynı yönde döner."
+            val resultLine = "Sonuç: Döndürme sonucu oluşan desen ${optionLabels[correctIdx]} şıkkındadır."
+
+            return BilsemQuestion(
+                id = "rot_${level}_$idx",
+                category = BilsemCategory.ROTATION,
+                level = level,
+                questionText = "Deseni belirtilen yönde döndürürsek hangisi olur?",
+                hintText = "Önce uzun renkli kenarın nereye döneceğini bul!",
+                explanationText = "$step1 $step2",
+                solutionSteps = listOf(step1, step2, resultLine),
+                promptVisual = PuzzlePromptVisual.RotationPrompt(sourceTile, turnDeg, dirLabel),
+                options = options,
+                correctOptionIndex = correctIdx
+            )
+        }
+    }
+
+    private fun generateCubeCountingQuestion(level: Int, idx: Int, rng: Random): BilsemQuestion {
+        val cubeColor = allColors.random(rng)
+        val gridSize = if (level == 1) 2 else 3
+        val heights = MutableList(gridSize * gridSize) { 0 }
+
+        when (level) {
+            1 -> {
+                // 2x2 grid, max height 2, total 3..6 cubes
+                heights[0] = rng.nextInt(1, 3)
+                heights[1] = rng.nextInt(1, 2)
+                heights[2] = rng.nextInt(1, 3)
+                heights[3] = rng.nextInt(0, 2)
+            }
+            2 -> {
+                // 3x3 staircase / L-tower, total 6..10 cubes
+                heights[0] = 3
+                heights[1] = 2
+                heights[3] = 2
+                heights[4] = rng.nextInt(1, 3)
+                heights[6] = 1
+                heights[2] = rng.nextInt(0, 2)
+            }
+            else -> {
+                // 3x3 taller multi-stack, total 9..15 cubes
+                heights[0] = 3
+                heights[1] = rng.nextInt(2, 4)
+                heights[3] = 3
+                heights[4] = 2
+                heights[2] = rng.nextInt(1, 3)
+                heights[6] = rng.nextInt(1, 3)
+                heights[7] = 1
+                heights[8] = rng.nextInt(0, 2)
+            }
+        }
+
+        val totalCubes = heights.sum()
+        val floor1 = heights.count { it >= 1 }
+        val floor2 = heights.count { it >= 2 }
+        val floor3 = heights.count { it >= 3 }
+
+        val candidates = listOf(
+            totalCubes - 1,
+            totalCubes + 1,
+            totalCubes + 2,
+            (totalCubes - 2).coerceAtLeast(1)
+        ).distinct().filter { it != totalCubes && it > 0 }
+
+        val (options, correctIdx) = buildUniqueOptions(
+            correct = VisualTile.NumberBadge(totalCubes, cubeColor),
+            candidates = candidates.map { VisualTile.NumberBadge(it, cubeColor) },
+            rng = rng
+        )
+
+        val step1 = "1. Adım (1. Kat - Taban): En altta görünen ve üsttekileri taşıyan $floor1 adet küp vardır."
+        val upperText = if (floor3 > 0) {
+            "2. katta $floor2 küp, 3. katta $floor3 küp bulunuyor."
+        } else {
+            "2. katta $floor2 adet küp bulunuyor."
+        }
+        val step2 = "2. Adım (Üst Katlar): $upperText"
+        val resultLine = "Sonuç: Katları toplarsak ($floor1 + $floor2${if (floor3 > 0) " + $floor3" else ""} = $totalCubes), doğru cevap ${optionLabels[correctIdx]} şıkkıdır."
+
+        return BilsemQuestion(
+            id = "cub_${level}_$idx",
+            category = BilsemCategory.CUBE_COUNTING,
+            level = level,
+            questionText = "Bu yapıda toplam kaç tane küp vardır?",
+            hintText = "Yüksek kulelerin altında gizli duran alt kat küplerini saymayı unutma!",
+            explanationText = "$step1 $step2",
+            solutionSteps = listOf(step1, step2, resultLine),
+            promptVisual = PuzzlePromptVisual.TargetTile(
+                VisualTile.CubeStack(gridSize, heights, cubeColor)
+            ),
             options = options,
             correctOptionIndex = correctIdx
         )
@@ -878,6 +1138,17 @@ object PuzzleGenerator {
                         mutated[0] = mutated[0].copy(color = allColors[(fallbackCounter + 1) % allColors.size])
                     }
                     VisualTile.MultiShape(mutated)
+                }
+                is VisualTile.NumberBadge -> {
+                    VisualTile.NumberBadge(correct.number + fallbackCounter + 1, correct.color)
+                }
+                is VisualTile.CompositeSilhouette -> {
+                    val figs = SilhouetteFigure.entries
+                    VisualTile.CompositeSilhouette(
+                        figure = figs[(correct.figure.ordinal + fallbackCounter + 1) % figs.size],
+                        isShadow = correct.isShadow,
+                        rotationDeg = correct.rotationDeg
+                    )
                 }
                 else -> VisualTile.SingleShape(
                     ShapeToken(

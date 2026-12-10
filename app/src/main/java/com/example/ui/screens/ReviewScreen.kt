@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,10 +48,13 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.BilsemQuestion
 import com.example.ui.components.VisualTileRenderer
+import com.example.ui.components.tvFocusHighlight
+import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CoralContainer
 import com.example.ui.theme.CoralError
 import com.example.ui.theme.MintContainer
 import com.example.ui.theme.MintTertiary
+import com.example.ui.theme.OnAmberContainer
 import com.example.ui.theme.OnCoralContainer
 import com.example.ui.theme.OnMintContainer
 import com.example.ui.viewmodel.GameSessionState
@@ -95,6 +100,7 @@ fun ReviewScreen(
                     onClick = onBack,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .tvFocusHighlight(cornerRadius = 12.dp)
                         .testTag("review_back_button")
                 ) {
                     Icon(
@@ -117,7 +123,9 @@ fun ReviewScreen(
                     selected = !onlyWrong,
                     onClick = { onlyWrong = false },
                     label = { Text("${stringResource(R.string.filter_all)} (${state.questions.size})") },
-                    modifier = Modifier.testTag("review_filter_all")
+                    modifier = Modifier
+                        .tvFocusHighlight(cornerRadius = 12.dp)
+                        .testTag("review_filter_all")
                 )
                 val wrongCount = state.questions.indices.count { i ->
                     state.userAnswersByIndex[i] != state.questions[i].correctOptionIndex
@@ -126,7 +134,9 @@ fun ReviewScreen(
                     selected = onlyWrong,
                     onClick = { onlyWrong = true },
                     label = { Text("${stringResource(R.string.filter_wrong)} ($wrongCount)") },
-                    modifier = Modifier.testTag("review_filter_wrong")
+                    modifier = Modifier
+                        .tvFocusHighlight(cornerRadius = 12.dp)
+                        .testTag("review_filter_wrong")
                 )
             }
 
@@ -167,6 +177,7 @@ fun ReviewScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SolvedQuestionCard(
     number: Int,
@@ -193,9 +204,10 @@ fun SolvedQuestionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
@@ -213,11 +225,24 @@ fun SolvedQuestionCard(
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = "Seviye ${question.level}",
+                            text = question.difficulty.labelTr,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
+                    }
+                    if (question.examStyleTag != null) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = AmberContainer
+                        ) {
+                            Text(
+                                text = question.examStyleTag,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = OnAmberContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
@@ -315,7 +340,9 @@ fun SolvedQuestionCard(
                         )
                         IconButton(
                             onClick = { onSpeakText(question.solutionSteps.joinToString(" ")) },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier
+                                .size(38.dp)
+                                .tvFocusHighlight(cornerRadius = 10.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.VolumeUp,

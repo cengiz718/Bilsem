@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
@@ -62,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +72,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -85,6 +89,7 @@ import com.example.domain.BilsemQuestion
 import com.example.domain.MirrorAxis
 import com.example.domain.PuzzlePromptVisual
 import com.example.ui.components.VisualTileRenderer
+import com.example.ui.components.tvFocusHighlight
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberSecondary
 import com.example.ui.theme.CoralContainer
@@ -111,6 +116,20 @@ fun GameScreen(
     val haptic = LocalHapticFeedback.current
     val question = state.currentQuestion
 
+    val firstOptionFocus = remember { FocusRequester() }
+    val nextButtonFocus = remember { FocusRequester() }
+    val memoryReadyFocus = remember { FocusRequester() }
+
+    LaunchedEffect(state.currentIndex, state.isMemoryStudyPhase, state.isAnswerRevealed) {
+        if (state.isAnswerRevealed) {
+            runCatching { nextButtonFocus.requestFocus() }
+        } else if (state.isMemoryStudyPhase) {
+            runCatching { memoryReadyFocus.requestFocus() }
+        } else {
+            runCatching { firstOptionFocus.requestFocus() }
+        }
+    }
+
     BackHandler {
         showExitDialog = true
     }
@@ -126,7 +145,9 @@ fun GameScreen(
                         showExitDialog = false
                         onExitConfirmed()
                     },
-                    modifier = Modifier.testTag("exit_dialog_confirm_button")
+                    modifier = Modifier
+                        .tvFocusHighlight(cornerRadius = 12.dp)
+                        .testTag("exit_dialog_confirm_button")
                 ) {
                     Text(stringResource(R.string.exit_confirm), color = CoralError)
                 }
@@ -134,7 +155,9 @@ fun GameScreen(
             dismissButton = {
                 Button(
                     onClick = { showExitDialog = false },
-                    modifier = Modifier.testTag("exit_dialog_cancel_button")
+                    modifier = Modifier
+                        .tvFocusHighlight(cornerRadius = 12.dp)
+                        .testTag("exit_dialog_cancel_button")
                 ) {
                     Text(stringResource(R.string.exit_cancel))
                 }
@@ -152,283 +175,408 @@ fun GameScreen(
     ) {
         if (question == null) return@Box
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .widthIn(max = 1080.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
-            GameTopBar(
-                currentStep = state.currentIndex + 1,
-                totalSteps = state.questions.size,
-                correctCount = state.correctCount,
-                onCloseClick = { showExitDialog = true }
-            )
+            val isWideTvLayout = maxWidth >= 700.dp
 
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                QuestionHeaderCard(
-                    question = question,
-                    isMemoryStudyPhase = state.isMemoryStudyPhase,
-                    showHint = state.showHint,
-                    isAnswerRevealed = state.isAnswerRevealed,
-                    onToggleHint = onToggleHint,
-                    onRevealSolution = onRevealSolution,
-                    onSpeakQuestion = { onSpeakQuestion(question.questionText) }
+                GameTopBar(
+                    currentStep = state.currentIndex + 1,
+                    totalSteps = state.questions.size,
+                    correctCount = state.correctCount,
+                    onCloseClick = { showExitDialog = true }
                 )
 
-                AnimatedVisibility(
-                    visible = state.showHint && !state.isMemoryStudyPhase && !state.isAnswerRevealed,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = AmberContainer,
-                        border = BorderStroke(1.5.dp, AmberSecondary)
+                if (isWideTvLayout) {
+                    // Mi Box / Tablet Landscape side-by-side layout
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lightbulb,
-                                    contentDescription = null,
-                                    tint = AmberSecondary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Text(
-                                    text = question.hintText,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = OnAmberContainer
+                            QuestionHeaderCard(
+                                question = question,
+                                isMemoryStudyPhase = state.isMemoryStudyPhase,
+                                showHint = state.showHint,
+                                isAnswerRevealed = state.isAnswerRevealed,
+                                onToggleHint = onToggleHint,
+                                onRevealSolution = onRevealSolution,
+                                onSpeakQuestion = { onSpeakQuestion(question.questionText) }
+                            )
+                            HintBanner(
+                                visible = state.showHint && !state.isMemoryStudyPhase && !state.isAnswerRevealed,
+                                hintText = question.hintText,
+                                onRevealSolution = onRevealSolution
+                            )
+                            PuzzlePromptStage(
+                                question = question,
+                                isMemoryStudyPhase = state.isMemoryStudyPhase,
+                                memoryCountdownProgress = state.memoryCountdownProgress,
+                                onSkipMemoryStudy = onSkipMemoryStudy,
+                                memoryReadyFocusRequester = memoryReadyFocus
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (!state.isMemoryStudyPhase) {
+                                OptionsGrid(
+                                    question = question,
+                                    selectedOptionIndex = state.selectedOptionIndex,
+                                    isAnswerRevealed = state.isAnswerRevealed,
+                                    firstOptionFocus = firstOptionFocus,
+                                    onSelectOption = { optIdx ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelectOption(optIdx)
+                                    }
                                 )
                             }
-                            OutlinedButton(
-                                onClick = onRevealSolution,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.testTag("show_solution_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoStories,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.show_solution),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
+                            SolutionFeedbackCard(
+                                visible = state.isAnswerRevealed,
+                                isCorrect = state.isCorrectSelection,
+                                question = question,
+                                isLastQuestion = state.currentIndex + 1 >= state.questions.size,
+                                nextButtonFocus = nextButtonFocus,
+                                onSpeakSolution = {
+                                    onSpeakQuestion(question.solutionSteps.joinToString(" "))
+                                },
+                                onNextOrFinish = onNextOrFinish
+                            )
                         }
                     }
+                } else {
+                    // Phone vertical layout
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        QuestionHeaderCard(
+                            question = question,
+                            isMemoryStudyPhase = state.isMemoryStudyPhase,
+                            showHint = state.showHint,
+                            isAnswerRevealed = state.isAnswerRevealed,
+                            onToggleHint = onToggleHint,
+                            onRevealSolution = onRevealSolution,
+                            onSpeakQuestion = { onSpeakQuestion(question.questionText) }
+                        )
+                        HintBanner(
+                            visible = state.showHint && !state.isMemoryStudyPhase && !state.isAnswerRevealed,
+                            hintText = question.hintText,
+                            onRevealSolution = onRevealSolution
+                        )
+                        PuzzlePromptStage(
+                            question = question,
+                            isMemoryStudyPhase = state.isMemoryStudyPhase,
+                            memoryCountdownProgress = state.memoryCountdownProgress,
+                            onSkipMemoryStudy = onSkipMemoryStudy,
+                            memoryReadyFocusRequester = memoryReadyFocus
+                        )
+                        if (!state.isMemoryStudyPhase) {
+                            OptionsGrid(
+                                question = question,
+                                selectedOptionIndex = state.selectedOptionIndex,
+                                isAnswerRevealed = state.isAnswerRevealed,
+                                firstOptionFocus = firstOptionFocus,
+                                onSelectOption = { optIdx ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectOption(optIdx)
+                                }
+                            )
+                        }
+                    }
+
+                    SolutionFeedbackCard(
+                        visible = state.isAnswerRevealed,
+                        isCorrect = state.isCorrectSelection,
+                        question = question,
+                        isLastQuestion = state.currentIndex + 1 >= state.questions.size,
+                        nextButtonFocus = nextButtonFocus,
+                        onSpeakSolution = {
+                            onSpeakQuestion(question.solutionSteps.joinToString(" "))
+                        },
+                        onNextOrFinish = onNextOrFinish
+                    )
                 }
+            }
+        }
+    }
+}
 
-                PuzzlePromptStage(
-                    question = question,
-                    isMemoryStudyPhase = state.isMemoryStudyPhase,
-                    memoryCountdownProgress = state.memoryCountdownProgress,
-                    onSkipMemoryStudy = onSkipMemoryStudy
-                )
+@Composable
+private fun HintBanner(
+    visible: Boolean,
+    hintText: String,
+    onRevealSolution: () -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = AmberContainer,
+            border = BorderStroke(1.5.dp, AmberSecondary)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lightbulb,
+                        contentDescription = null,
+                        tint = AmberSecondary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = hintText,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = OnAmberContainer
+                    )
+                }
+                OutlinedButton(
+                    onClick = onRevealSolution,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .tvFocusHighlight(cornerRadius = 12.dp)
+                        .testTag("show_solution_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoStories,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.show_solution),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        }
+    }
+}
 
-                if (!state.isMemoryStudyPhase) {
-                    val labels = listOf("A", "B", "C", "D")
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (row in 0 until 2) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+@Composable
+private fun OptionsGrid(
+    question: BilsemQuestion,
+    selectedOptionIndex: Int?,
+    isAnswerRevealed: Boolean,
+    firstOptionFocus: FocusRequester,
+    onSelectOption: (Int) -> Unit
+) {
+    val labels = listOf("A", "B", "C", "D")
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (row in 0 until 2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (col in 0 until 2) {
+                    val optIdx = row * 2 + col
+                    val tile = question.options.getOrNull(optIdx)
+                    if (tile != null) {
+                        val isSelected = selectedOptionIndex == optIdx
+                        val isCorrectOption = optIdx == question.correctOptionIndex
+                        val scale by animateFloatAsState(
+                            targetValue = if (isSelected) 0.96f else 1f,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "opt_scale"
+                        )
+
+                        val borderColor = when {
+                            !isAnswerRevealed -> MaterialTheme.colorScheme.outline
+                            isCorrectOption -> MintTertiary
+                            isSelected -> CoralError
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                        }
+                        val bgColor = when {
+                            !isAnswerRevealed -> MaterialTheme.colorScheme.surface
+                            isCorrectOption -> MintContainer
+                            isSelected -> CoralContainer
+                            else -> MaterialTheme.colorScheme.surface
+                        }
+
+                        Card(
+                            onClick = {
+                                if (!isAnswerRevealed) onSelectOption(optIdx)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(126.dp)
+                                .scale(scale)
+                                .then(if (optIdx == 0) Modifier.focusRequester(firstOptionFocus) else Modifier)
+                                .tvFocusHighlight(cornerRadius = 20.dp)
+                                .testTag("option_card_$optIdx"),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = bgColor),
+                            border = BorderStroke(
+                                width = if (isAnswerRevealed && (isCorrectOption || isSelected)) 3.dp else 1.5.dp,
+                                color = borderColor
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp)
                             ) {
-                                for (col in 0 until 2) {
-                                    val optIdx = row * 2 + col
-                                    val tile = question.options.getOrNull(optIdx)
-                                    if (tile != null) {
-                                        val isSelected = state.selectedOptionIndex == optIdx
-                                        val isCorrectOption = optIdx == question.correctOptionIndex
-                                        val scale by animateFloatAsState(
-                                            targetValue = if (isSelected) 0.96f else 1f,
-                                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                            label = "opt_scale"
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .size(26.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = labels[optIdx],
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-
-                                        val borderColor = when {
-                                            !state.isAnswerRevealed -> MaterialTheme.colorScheme.outline
-                                            isCorrectOption -> MintTertiary
-                                            isSelected -> CoralError
-                                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                                        }
-                                        val bgColor = when {
-                                            !state.isAnswerRevealed -> MaterialTheme.colorScheme.surface
-                                            isCorrectOption -> MintContainer
-                                            isSelected -> CoralContainer
-                                            else -> MaterialTheme.colorScheme.surface
-                                        }
-
-                                        Card(
-                                            onClick = {
-                                                if (!state.isAnswerRevealed) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    onSelectOption(optIdx)
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(126.dp)
-                                                .scale(scale)
-                                                .testTag("option_card_$optIdx"),
-                                            shape = MaterialTheme.shapes.medium,
-                                            colors = CardDefaults.cardColors(containerColor = bgColor),
-                                            border = BorderStroke(
-                                                width = if (state.isAnswerRevealed && (isCorrectOption || isSelected)) 3.dp else 1.5.dp,
-                                                color = borderColor
-                                            ),
-                                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(8.dp)
-                                            ) {
-                                                Surface(
-                                                    shape = CircleShape,
-                                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                                    modifier = Modifier
-                                                        .align(Alignment.TopStart)
-                                                        .size(26.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Text(
-                                                            text = labels[optIdx],
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                }
-
-                                                VisualTileRenderer(
-                                                    tile = tile,
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(10.dp)
-                                                )
-
-                                                if (state.isAnswerRevealed && isCorrectOption) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.CheckCircle,
-                                                        contentDescription = null,
-                                                        tint = MintTertiary,
-                                                        modifier = Modifier
-                                                            .align(Alignment.TopEnd)
-                                                            .size(24.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
                                     }
+                                }
+
+                                VisualTileRenderer(
+                                    tile = tile,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(10.dp)
+                                )
+
+                                if (isAnswerRevealed && isCorrectOption) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MintTertiary,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(24.dp)
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            // Detailed Step-by-Step Solution Feedback Card
-            AnimatedVisibility(
-                visible = state.isAnswerRevealed,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
+@Composable
+private fun SolutionFeedbackCard(
+    visible: Boolean,
+    isCorrect: Boolean,
+    question: BilsemQuestion,
+    isLastQuestion: Boolean,
+    nextButtonFocus: FocusRequester,
+    onSpeakSolution: () -> Unit,
+    onNextOrFinish: () -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+    ) {
+        val textColor = if (isCorrect) OnMintContainer else OnCoralContainer
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = if (isCorrect) MintContainer else CoralContainer,
+            border = BorderStroke(1.5.dp, if (isCorrect) MintTertiary else CoralError)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val isCorrect = state.isCorrectSelection
-                val textColor = if (isCorrect) OnMintContainer else OnCoralContainer
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (isCorrect) MintContainer else CoralContainer,
-                    border = BorderStroke(
-                        1.5.dp,
-                        if (isCorrect) MintTertiary else CoralError
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isCorrect) {
+                            stringResource(R.string.correct_cheer)
+                        } else {
+                            stringResource(R.string.detailed_solution)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = textColor
+                    )
+                    IconButton(
+                        onClick = onSpeakSolution,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .tvFocusHighlight(cornerRadius = 18.dp)
+                            .testTag("speak_solution_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = stringResource(R.string.listen_solution),
+                            tint = textColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                question.solutionSteps.forEach { step ->
+                    Text(
+                        text = step,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = textColor
+                    )
+                }
+
+                Button(
+                    onClick = onNextOrFinish,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .focusRequester(nextButtonFocus)
+                        .tvFocusHighlight(cornerRadius = 16.dp)
+                        .testTag("next_question_button"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isCorrect) MintTertiary else MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isCorrect) {
-                                    stringResource(R.string.correct_cheer)
-                                } else {
-                                    stringResource(R.string.detailed_solution)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = textColor
-                            )
-                            IconButton(
-                                onClick = {
-                                    onSpeakQuestion(question.solutionSteps.joinToString(" "))
-                                },
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .testTag("speak_solution_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                    contentDescription = stringResource(R.string.listen_solution),
-                                    tint = textColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        question.solutionSteps.forEach { step ->
-                            Text(
-                                text = step,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = textColor
-                            )
-                        }
-
-                        Button(
-                            onClick = onNextOrFinish,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("next_question_button"),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isCorrect) MintTertiary else MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Text(
-                                text = if (state.currentIndex + 1 >= state.questions.size) {
-                                    stringResource(R.string.finish_game)
-                                } else {
-                                    stringResource(R.string.next_question)
-                                },
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null
-                            )
-                        }
-                    }
+                    Text(
+                        text = if (isLastQuestion) {
+                            stringResource(R.string.finish_game)
+                        } else {
+                            stringResource(R.string.next_question)
+                        },
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
                 }
             }
         }
@@ -451,6 +599,7 @@ private fun GameTopBar(
             onClick = onCloseClick,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .tvFocusHighlight(cornerRadius = 24.dp)
                 .testTag("game_close_button")
         ) {
             Icon(
@@ -477,10 +626,7 @@ private fun GameTopBar(
             )
         }
 
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = AmberContainer
-        ) {
+        Surface(shape = RoundedCornerShape(50), color = AmberContainer) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -534,11 +680,11 @@ private fun QuestionHeaderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = question.category.containerColor
-                    ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(shape = RoundedCornerShape(50), color = question.category.containerColor) {
                         Text(
                             text = question.category.titleTr,
                             style = MaterialTheme.typography.labelMedium,
@@ -546,15 +692,12 @@ private fun QuestionHeaderCard(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Text(
-                            text = "Seviye ${question.level}",
+                            text = "${question.difficulty.labelTr} · #${question.questionNumber}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -564,6 +707,7 @@ private fun QuestionHeaderCard(
                         onClick = onSpeakQuestion,
                         modifier = Modifier
                             .size(40.dp)
+                            .tvFocusHighlight(cornerRadius = 20.dp)
                             .testTag("speak_question_button")
                     ) {
                         Icon(
@@ -582,6 +726,7 @@ private fun QuestionHeaderCard(
                             ),
                             modifier = Modifier
                                 .size(40.dp)
+                                .tvFocusHighlight(cornerRadius = 20.dp)
                                 .testTag("hint_button")
                         ) {
                             Icon(
@@ -594,6 +739,7 @@ private fun QuestionHeaderCard(
                             onClick = onRevealSolution,
                             modifier = Modifier
                                 .size(40.dp)
+                                .tvFocusHighlight(cornerRadius = 20.dp)
                                 .testTag("header_solution_button")
                         ) {
                             Icon(
@@ -603,6 +749,17 @@ private fun QuestionHeaderCard(
                             )
                         }
                     }
+                }
+            }
+
+            if (question.examStyleTag != null) {
+                Surface(shape = RoundedCornerShape(8.dp), color = AmberContainer) {
+                    Text(
+                        text = question.examStyleTag,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OnAmberContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
                 }
             }
 
@@ -620,7 +777,8 @@ fun PuzzlePromptStage(
     question: BilsemQuestion,
     isMemoryStudyPhase: Boolean,
     memoryCountdownProgress: Float,
-    onSkipMemoryStudy: () -> Unit
+    onSkipMemoryStudy: () -> Unit,
+    memoryReadyFocusRequester: FocusRequester? = null
 ) {
     Card(
         shape = MaterialTheme.shapes.large,
@@ -661,9 +819,7 @@ fun PuzzlePromptStage(
                                 if (item != null) {
                                     VisualTileRenderer(
                                         tile = item,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(4.dp)
+                                        modifier = Modifier.fillMaxSize().padding(4.dp)
                                     )
                                 } else {
                                     Text(
@@ -709,9 +865,7 @@ fun PuzzlePromptStage(
                                         if (cell != null) {
                                             VisualTileRenderer(
                                                 tile = cell,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(4.dp)
+                                                modifier = Modifier.fillMaxSize().padding(4.dp)
                                             )
                                         } else {
                                             Text(
@@ -729,9 +883,7 @@ fun PuzzlePromptStage(
 
                 is PuzzlePromptVisual.PickOddOne -> {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -754,15 +906,11 @@ fun PuzzlePromptStage(
                 is PuzzlePromptVisual.TargetTile -> {
                     Box(
                         modifier = Modifier
-                            .size(156.dp)
+                            .size(164.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                            .border(
-                                1.5.dp,
-                                MaterialTheme.colorScheme.outline,
-                                RoundedCornerShape(20.dp)
-                            )
-                            .padding(12.dp),
+                            .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+                            .padding(10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         VisualTileRenderer(tile = prompt.tile, modifier = Modifier.fillMaxSize())
@@ -783,19 +931,12 @@ fun PuzzlePromptStage(
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                                     .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                                     .padding(6.dp)
-                            ) {
-                                VisualTileRenderer(tile = prompt.source)
-                            }
+                            ) { VisualTileRenderer(tile = prompt.source) }
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Flip,
-                                    contentDescription = null,
-                                    tint = dashedColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                Icon(Icons.Rounded.Flip, null, tint = dashedColor, modifier = Modifier.size(20.dp))
                                 Canvas(modifier = Modifier.size(width = 4.dp, height = 92.dp)) {
                                     drawLine(
                                         color = dashedColor,
@@ -814,11 +955,7 @@ fun PuzzlePromptStage(
                                     .border(2.5.dp, AmberSecondary, RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "?",
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = OnAmberContainer
-                                )
+                                Text("?", style = MaterialTheme.typography.displaySmall, color = OnAmberContainer)
                             }
                         }
                     } else {
@@ -833,9 +970,7 @@ fun PuzzlePromptStage(
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                                     .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                                     .padding(6.dp)
-                            ) {
-                                VisualTileRenderer(tile = prompt.source)
-                            }
+                            ) { VisualTileRenderer(tile = prompt.source) }
                             Canvas(modifier = Modifier.size(width = 132.dp, height = 4.dp)) {
                                 drawLine(
                                     color = dashedColor,
@@ -853,11 +988,7 @@ fun PuzzlePromptStage(
                                     .border(2.5.dp, AmberSecondary, RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "?",
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = OnAmberContainer
-                                )
+                                Text("?", style = MaterialTheme.typography.displaySmall, color = OnAmberContainer)
                             }
                         }
                     }
@@ -886,14 +1017,14 @@ fun PuzzlePromptStage(
                                     .background(MintContainer.copy(alpha = 0.35f))
                                     .border(2.dp, MintTertiary, RoundedCornerShape(18.dp))
                                     .padding(8.dp)
-                            ) {
-                                VisualTileRenderer(tile = prompt.studyBoard)
-                            }
+                            ) { VisualTileRenderer(tile = prompt.studyBoard) }
                             Button(
                                 onClick = onSkipMemoryStudy,
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
+                                    .then(if (memoryReadyFocusRequester != null) Modifier.focusRequester(memoryReadyFocusRequester) else Modifier)
+                                    .tvFocusHighlight(cornerRadius = 50.dp)
                                     .testTag("memory_ready_button")
                             ) {
                                 Text("Hazırım, Soruyu Göster!", style = MaterialTheme.typography.labelLarge)
@@ -907,23 +1038,14 @@ fun PuzzlePromptStage(
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                                 .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
                                 .padding(8.dp)
-                        ) {
-                            VisualTileRenderer(tile = prompt.recallBoard)
-                        }
+                        ) { VisualTileRenderer(tile = prompt.recallBoard) }
                     } else {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Psychology,
-                                contentDescription = null,
-                                tint = MintTertiary,
-                                modifier = Modifier.size(32.dp)
-                            )
+                            Icon(Icons.Rounded.Psychology, null, tint = MintTertiary, modifier = Modifier.size(32.dp))
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = stringResource(R.string.memory_recall_title),
@@ -988,16 +1110,13 @@ fun PuzzlePromptStage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Legend Row
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1006,23 +1125,13 @@ fun PuzzlePromptStage(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Box(modifier = Modifier.size(34.dp)) {
-                                            VisualTileRenderer(tile = src)
-                                        }
-                                        Text(
-                                            text = "=",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Box(modifier = Modifier.size(34.dp)) {
-                                            VisualTileRenderer(tile = code)
-                                        }
+                                        Box(modifier = Modifier.size(34.dp)) { VisualTileRenderer(tile = src) }
+                                        Text("=", style = MaterialTheme.typography.titleMedium)
+                                        Box(modifier = Modifier.size(34.dp)) { VisualTileRenderer(tile = code) }
                                     }
                                 }
                             }
                         }
-
-                        // Target code sequence to decode
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1035,15 +1144,62 @@ fun PuzzlePromptStage(
                                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                                         .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                                         .padding(6.dp)
-                                ) {
-                                    VisualTileRenderer(tile = item)
-                                }
+                                ) { VisualTileRenderer(tile = item) }
                             }
-                            Text(
-                                text = "→ ?",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.primary
+                            Text("→ ?", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+
+                is PuzzlePromptVisual.RotationPrompt -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(116.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                                .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                                .padding(8.dp)
+                        ) {
+                            VisualTileRenderer(tile = prompt.source)
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RotateRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
                             )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = prompt.directionLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .widthIn(max = 100.dp)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(116.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(AmberContainer)
+                                .border(2.5.dp, AmberSecondary, RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("?", style = MaterialTheme.typography.displaySmall, color = OnAmberContainer)
                         }
                     }
                 }

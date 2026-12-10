@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -165,14 +166,124 @@ fun VisualTileRenderer(
         is VisualTile.CompositeSilhouette -> {
             Canvas(modifier = modifier.fillMaxSize()) {
                 val scaleX = if (tile.mirrorX) -1f else 1f
-                scale(scaleX = scaleX, scaleY = 1f, pivot = center) {
-                    drawCompositeFigure(
-                        figure = tile.figure,
-                        isShadow = tile.isShadow,
-                        missingDetail = tile.missingDetail,
-                        extraDetail = tile.extraDetail
+                rotate(degrees = tile.rotationDeg, pivot = center) {
+                    scale(scaleX = scaleX, scaleY = 1f, pivot = center) {
+                        drawCompositeFigure(
+                            figure = tile.figure,
+                            isShadow = tile.isShadow,
+                            missingDetail = tile.missingDetail,
+                            extraDetail = tile.extraDetail
+                        )
+                    }
+                }
+            }
+        }
+
+        is VisualTile.CubeStack -> {
+            Canvas(modifier = modifier.fillMaxSize()) {
+                drawIsometricCubeStack(
+                    gridSize = tile.gridSize,
+                    heights = tile.heights,
+                    baseColor = tile.color.color
+                )
+            }
+        }
+
+        is VisualTile.NumberBadge -> {
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tile.color.color.copy(alpha = 0.16f))
+                        .border(2.dp, tile.color.color, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${tile.number}",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = tile.color.color
                     )
                 }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawIsometricCubeStack(
+    gridSize: Int,
+    heights: List<Int>,
+    baseColor: Color
+) {
+    val maxHeight = (heights.maxOrNull() ?: 1).coerceAtLeast(1)
+    val unit = (size.minDimension / (gridSize * 2.15f + maxHeight * 0.9f)).coerceAtLeast(6f)
+    val dx = unit * 0.92f
+    val dy = unit * 0.48f
+    val cubeH = unit * 0.95f
+
+    val totalHeightPx = (gridSize - 1) * 2f * dy + maxHeight * cubeH + dy * 2f
+    val originX = center.x
+    val originY = center.y + totalHeightPx * 0.42f - (gridSize - 1) * dy * 1.4f
+
+    val topFaceColor = baseColor.copy(alpha = 0.78f)
+    val leftFaceColor = baseColor
+    val rightFaceColor = Color(
+        red = (baseColor.red * 0.72f).coerceIn(0f, 1f),
+        green = (baseColor.green * 0.72f).coerceIn(0f, 1f),
+        blue = (baseColor.blue * 0.72f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
+    val strokeColor = InkPrimary
+
+    // Painter's algorithm: back (r=0,c=0) to front (r=N-1,c=N-1)
+    for (r in 0 until gridSize) {
+        for (c in 0 until gridSize) {
+            val stackCount = heights.getOrNull(r * gridSize + c) ?: 0
+            for (z in 0 until stackCount) {
+                val cx = originX + (c - r) * dx
+                val cy = originY + (c + r) * dy - z * cubeH
+
+                // Top face (diamond)
+                val topPath = Path().apply {
+                    moveTo(cx, cy - dy)
+                    lineTo(cx + dx, cy)
+                    lineTo(cx, cy + dy)
+                    lineTo(cx - dx, cy)
+                    close()
+                }
+                // Left face
+                val leftPath = Path().apply {
+                    moveTo(cx - dx, cy)
+                    lineTo(cx, cy + dy)
+                    lineTo(cx, cy + dy + cubeH)
+                    lineTo(cx - dx, cy + cubeH)
+                    close()
+                }
+                // Right face
+                val rightPath = Path().apply {
+                    moveTo(cx, cy + dy)
+                    lineTo(cx + dx, cy)
+                    lineTo(cx + dx, cy + cubeH)
+                    lineTo(cx, cy + dy + cubeH)
+                    close()
+                }
+
+                drawPath(leftPath, color = leftFaceColor)
+                drawPath(rightPath, color = rightFaceColor)
+                drawPath(topPath, color = topFaceColor)
+
+                val stroke = Stroke(width = 2.2f, join = StrokeJoin.Round)
+                drawPath(leftPath, color = strokeColor, style = stroke)
+                drawPath(rightPath, color = strokeColor, style = stroke)
+                drawPath(topPath, color = strokeColor, style = stroke)
             }
         }
     }
