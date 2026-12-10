@@ -1,0 +1,6 @@
+{
+  "name": "Bilsem Zeka",
+  "description": "1. sınıf BİLSEM sınavına hazırlık için görsel mantık, örüntü, gölge, simetri ve hafıza oyunları.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
