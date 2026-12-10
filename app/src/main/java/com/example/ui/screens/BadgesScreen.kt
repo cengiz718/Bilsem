@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.AnalyticsEngine
 import com.example.domain.BadgeCatalog
 import com.example.domain.BadgeInfo
 import com.example.domain.BilsemCategory
@@ -69,6 +70,10 @@ fun BadgesScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+            }
+
+            item {
+                StudentLevelCard(levelInfo = AnalyticsEngine.computeStudentLevel(uiState.userStats.totalStars))
             }
 
             item {
@@ -186,6 +191,10 @@ fun BadgesScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                ProducerCreditCard()
             }
 
             item { Spacer(modifier = Modifier.height(12.dp)) }

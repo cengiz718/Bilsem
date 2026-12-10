@@ -28,3 +28,18 @@ data class EarnedBadgeEntity(
     @PrimaryKey val badgeId: String,
     val unlockedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "session_history")
+data class SessionHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestampMs: Long = System.currentTimeMillis(),
+    val categoryId: String? = null,
+    val isMixedExam: Boolean = false,
+    val isTimedExam: Boolean = false,
+    val isPastExamMode: Boolean = false,
+    val totalQuestions: Int = 0,
+    val correctCount: Int = 0,
+    val starsEarned: Int = 0,
+    val durationSeconds: Int = 0,
+    val categoryBreakdown: String = ""
+)

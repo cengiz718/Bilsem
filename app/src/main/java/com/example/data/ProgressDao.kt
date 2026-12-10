@@ -31,4 +31,22 @@ interface ProgressDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertBadge(badge: EarnedBadgeEntity): Long
+
+    @Insert
+    suspend fun insertSessionHistory(session: SessionHistoryEntity)
+
+    @Query("SELECT * FROM session_history ORDER BY timestampMs DESC LIMIT 120")
+    fun observeRecentSessions(): Flow<List<SessionHistoryEntity>>
+
+    @Query("SELECT * FROM session_history ORDER BY timestampMs DESC LIMIT 200")
+    suspend fun getAllSessionsOnce(): List<SessionHistoryEntity>
+
+    @Query("SELECT * FROM category_progress")
+    suspend fun getAllCategoryProgressOnce(): List<CategoryProgressEntity>
+
+    @Query("SELECT * FROM earned_badges ORDER BY unlockedAt ASC")
+    suspend fun getAllBadgesOnce(): List<EarnedBadgeEntity>
+
+    @Query("SELECT COUNT(*) FROM session_history WHERE timestampMs >= :sinceMs")
+    suspend fun countSessionsSince(sinceMs: Long): Int
 }

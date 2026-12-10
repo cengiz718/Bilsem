@@ -107,4 +107,27 @@ class PuzzleGeneratorTest {
             assertTrue(q.solutionSteps.size >= 2)
         }
     }
+
+    @Test
+    fun stageBasedExamsFilterCategoriesProperly() {
+        val preExam = PuzzleGenerator.generateExamByStage(
+            stage = com.example.domain.BilsemExamStage.PRE_ASSESSMENT,
+            difficultyFilter = null,
+            pastExamOnly = false,
+            count = 30,
+            seed = 101L
+        )
+        assertEquals(30, preExam.size)
+        assertTrue(preExam.all { it.category.belongsToStage(com.example.domain.BilsemExamStage.PRE_ASSESSMENT) })
+
+        val indExam = PuzzleGenerator.generateExamByStage(
+            stage = com.example.domain.BilsemExamStage.INDIVIDUAL_ASSESSMENT,
+            difficultyFilter = null,
+            pastExamOnly = false,
+            count = 30,
+            seed = 202L
+        )
+        assertEquals(30, indExam.size)
+        assertTrue(indExam.all { it.category.belongsToStage(com.example.domain.BilsemExamStage.INDIVIDUAL_ASSESSMENT) })
+    }
 }

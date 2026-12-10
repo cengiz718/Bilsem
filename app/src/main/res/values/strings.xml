@@ -39,7 +39,7 @@
     <string name="exit_confirm">Çık</string>
     <string name="exit_cancel">Devam Et</string>
     <string name="question_count_label">Soru Sayısı:</string>
-    <string name="detailed_solution">Detaylı Çözüm</string>
+    <string name="detailed_solution">Çözüm Mantığı (Neden Bu Cevap?)</string>
     <string name="show_solution">Çözümü Gör</string>
     <string name="listen_solution">Çözümü Dinle</string>
     <string name="review_solutions">Tüm Çözümleri İncele</string>
@@ -52,4 +52,13 @@
     <string name="practice_this_area">Bu Alanda Test Çöz</string>
     <string name="past_exam_title">Geçmiş Yıllar BİLSEM Tarzı</string>
     <string name="past_exam_subtitle">2018–2025 BİLSEM 1. sınıf sınav soru kalıplarından özel karma sınav!</string>
+    <string name="nav_report">Veli Raporu</string>
+    <string name="timed_exam_toggle">Süreli Sınav Modu (30 sn/soru)</string>
+    <string name="timed_exam_badge">Süreli BİLSEM Denemesi</string>
+    <string name="timed_out_banner">Süre Doldu! Süreli deneme sınavı tamamlandı.</string>
+    <string name="report_title">Veliye Haftalık Gelişim Raporu</string>
+    <string name="weak_areas_title">Zayıf Alan Analizi</string>
+    <string name="practice_weak_area">Zayıf Alanı Çalış</string>
+    <string name="share_report">Raporu Paylaş</string>
+    <string name="app_producer">Program Yapımcısı: Mehmet Cengiz Akdağ</string>
 </resources>

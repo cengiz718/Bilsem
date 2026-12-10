@@ -145,6 +145,22 @@ fun ResultScreen(
                 }
             }
 
+            if (state.timedOut) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.timed_out_banner),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
             Card(
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -161,6 +177,15 @@ fun ResultScreen(
                         text = "$total soruda ${state.correctCount} doğru!",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                    val mins = state.elapsedSeconds / 60
+                    val secs = state.elapsedSeconds % 60
+                    val timeStr = if (mins > 0) "${mins} dk ${secs} sn" else "${secs} sn"
+                    Text(
+                        text = if (state.isTimedMode) "Süreli BİLSEM Denemesi · Süre: $timeStr"
+                        else "Geçen Süre: $timeStr",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Surface(
                         shape = RoundedCornerShape(50),

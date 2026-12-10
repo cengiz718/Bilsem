@@ -124,6 +124,7 @@ fun ReviewScreen(
                     onClick = { onlyWrong = false },
                     label = { Text("${stringResource(R.string.filter_all)} (${state.questions.size})") },
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .tvFocusHighlight(cornerRadius = 12.dp)
                         .testTag("review_filter_all")
                 )
@@ -135,6 +136,7 @@ fun ReviewScreen(
                     onClick = { onlyWrong = true },
                     label = { Text("${stringResource(R.string.filter_wrong)} ($wrongCount)") },
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .tvFocusHighlight(cornerRadius = 12.dp)
                         .testTag("review_filter_wrong")
                 )
@@ -341,14 +343,14 @@ fun SolvedQuestionCard(
                         IconButton(
                             onClick = { onSpeakText(question.solutionSteps.joinToString(" ")) },
                             modifier = Modifier
-                                .size(38.dp)
-                                .tvFocusHighlight(cornerRadius = 10.dp)
+                                .size(48.dp)
+                                .tvFocusHighlight(cornerRadius = 12.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                                 contentDescription = stringResource(R.string.listen_solution),
                                 tint = OnMintContainer,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

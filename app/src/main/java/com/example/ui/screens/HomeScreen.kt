@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.DashboardCustomize
@@ -36,12 +37,16 @@ import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -64,8 +69,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CategoryProgressEntity
+import com.example.data.UpdateCheckResult
+import androidx.compose.foundation.layout.heightIn
 import com.example.domain.BilsemCategory
+import com.example.domain.BilsemExamStage
+import com.example.domain.CategoryInsight
 import com.example.domain.DifficultyLevel
+import com.example.domain.ExamSimulationMode
 import com.example.ui.components.tvFocusHighlight
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberSecondary
@@ -84,18 +94,19 @@ import com.example.ui.viewmodel.HomeUiState
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
+    updateAvailable: UpdateCheckResult.UpdateAvailable? = null,
     onSelectLevel: (String, Int) -> Unit,
     onSelectQuestionCount: (Int) -> Unit,
     onSelectMixedDifficulty: (DifficultyLevel?) -> Unit,
+    onSelectExamStage: (BilsemExamStage) -> Unit,
+    onSelectSimulationMode: (ExamSimulationMode) -> Unit,
+    onOpenReport: () -> Unit,
+    onOpenSettings: () -> Unit,
     onStartCategory: (BilsemCategory, Int) -> Unit,
     onStartMixedExam: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val rankTitle = when {
-        uiState.userStats.totalStars >= 30 -> "BİLSEM Ustası"
-        uiState.userStats.totalStars >= 10 -> "Zeka Yıldızı"
-        else -> "Minik Kaşif"
-    }
+    val rankTitle = "Seviye ${uiState.studentLevel.level} · ${uiState.studentLevel.titleTr}"
 
     Box(
         modifier = modifier
@@ -114,8 +125,62 @@ fun HomeScreen(
                 HeroGreetingHeader(
                     rankTitle = rankTitle,
                     totalStars = uiState.userStats.totalStars,
-                    streak = uiState.userStats.currentStreak
+                    streak = uiState.userStats.currentStreak,
+                    onOpenSettings = onOpenSettings
                 )
+            }
+
+            if (updateAvailable != null) {
+                item {
+                    Card(
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.cardColors(containerColor = AmberContainer),
+                        border = BorderStroke(1.5.dp, AmberSecondary)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.SystemUpdate, null, tint = OnAmberContainer)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Yeni Güncelleme Hazır: ${updateAvailable.latestVersion}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = OnAmberContainer
+                                )
+                                Text(
+                                    text = "Ayarlardan tek tıkla indirebilirsiniz.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnAmberContainer
+                                )
+                            }
+                            Button(
+                                onClick = onOpenSettings,
+                                modifier = Modifier
+                                    .tvFocusHighlight(cornerRadius = 12.dp)
+                                    .testTag("home_update_banner_button"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Güncelle", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (uiState.weakestArea != null) {
+                item {
+                    WeakAreaQuickBanner(
+                        weakArea = uiState.weakestArea,
+                        onPracticeWeakArea = {
+                            onStartCategory(uiState.weakestArea.category, uiState.weakestArea.recommendedLevel)
+                        },
+                        onOpenReport = onOpenReport
+                    )
+                }
             }
 
             item {
@@ -129,13 +194,18 @@ fun HomeScreen(
                             MixedExamBannerCard(
                                 questionCount = uiState.selectedQuestionCount,
                                 selectedDiff = uiState.selectedMixedDifficulty,
+                                selectedStage = uiState.selectedExamStage,
+                                selectedSimMode = uiState.selectedSimulationMode,
                                 bestMixedScore = uiState.userStats.bestMixedExamScore,
                                 onSelectDifficulty = onSelectMixedDifficulty,
+                                onSelectStage = onSelectExamStage,
+                                onSelectSimMode = onSelectSimulationMode,
                                 onStartMixedExam = { onStartMixedExam(false) },
                                 modifier = Modifier.weight(1f)
                             )
                             PastExamBannerCard(
                                 questionCount = uiState.selectedQuestionCount,
+                                selectedSimMode = uiState.selectedSimulationMode,
                                 onStartPastExam = { onStartMixedExam(true) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -145,12 +215,17 @@ fun HomeScreen(
                             MixedExamBannerCard(
                                 questionCount = uiState.selectedQuestionCount,
                                 selectedDiff = uiState.selectedMixedDifficulty,
+                                selectedStage = uiState.selectedExamStage,
+                                selectedSimMode = uiState.selectedSimulationMode,
                                 bestMixedScore = uiState.userStats.bestMixedExamScore,
                                 onSelectDifficulty = onSelectMixedDifficulty,
+                                onSelectStage = onSelectExamStage,
+                                onSelectSimMode = onSelectSimulationMode,
                                 onStartMixedExam = { onStartMixedExam(false) }
                             )
                             PastExamBannerCard(
                                 questionCount = uiState.selectedQuestionCount,
+                                selectedSimMode = uiState.selectedSimulationMode,
                                 onStartPastExam = { onStartMixedExam(true) }
                             )
                         }
@@ -214,7 +289,82 @@ fun HomeScreen(
             }
 
             item {
+                ProducerCreditCard()
+            }
+
+            item {
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeakAreaQuickBanner(
+    weakArea: CategoryInsight,
+    onPracticeWeakArea: () -> Unit,
+    onOpenReport: () -> Unit
+) {
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = CoralContainer.copy(alpha = 0.55f)),
+        border = BorderStroke(1.5.dp, CoralError.copy(alpha = 0.6f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoGraph,
+                contentDescription = null,
+                tint = CoralError,
+                modifier = Modifier.size(28.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Zayıf Alan Önerisi: ${weakArea.category.titleTr} (%${weakArea.accuracyPercent})",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = OnCoralContainer
+                )
+                Text(
+                    text = "${weakArea.category.intelligenceAreaTr} alanında pratik yaparak puanını yükselt!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnCoralContainer
+                )
+            }
+            Button(
+                onClick = onPracticeWeakArea,
+                colors = ButtonDefaults.buttonColors(containerColor = CoralError),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .tvFocusHighlight(cornerRadius = 12.dp)
+                    .testTag("home_practice_weak_area"),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text("Çalış", style = MaterialTheme.typography.labelMedium)
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .tvFocusHighlight(cornerRadius = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenReport)
+                    .testTag("home_open_report_chip")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Rapor",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OnCoralContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
             }
         }
     }
@@ -254,7 +404,7 @@ private fun QuestionCountSelector(
                         else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
+                            .heightIn(min = 48.dp)
                             .tvFocusHighlight(cornerRadius = 12.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { onSelectCount(count) }
@@ -279,7 +429,8 @@ private fun QuestionCountSelector(
 private fun HeroGreetingHeader(
     rankTitle: String,
     totalStars: Int,
-    streak: Int
+    streak: Int,
+    onOpenSettings: () -> Unit
 ) {
     Card(
         shape = MaterialTheme.shapes.large,
@@ -299,7 +450,7 @@ private fun HeroGreetingHeader(
                 contentDescription = stringResource(R.string.cd_mascot_owl),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(68.dp)
                     .clip(CircleShape)
                     .border(2.dp, AmberSecondary, CircleShape)
             )
@@ -324,7 +475,7 @@ private fun HeroGreetingHeader(
                         color = MintContainer
                     ) {
                         Text(
-                            text = "120.000+ Soru · TV & Mobil",
+                            text = "120.000+ Soru",
                             style = MaterialTheme.typography.labelMedium,
                             color = OnMintContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -355,6 +506,18 @@ private fun HeroGreetingHeader(
                         iconTint = CoralError
                     )
                 }
+            }
+            FilledTonalIconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .tvFocusHighlight(cornerRadius = 24.dp)
+                    .testTag("home_settings_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Ayarlar ve Güncelleme"
+                )
             }
         }
     }
@@ -396,8 +559,12 @@ private fun StatPill(
 private fun MixedExamBannerCard(
     questionCount: Int,
     selectedDiff: DifficultyLevel?,
+    selectedStage: BilsemExamStage,
+    selectedSimMode: ExamSimulationMode,
     bestMixedScore: Int,
     onSelectDifficulty: (DifficultyLevel?) -> Unit,
+    onSelectStage: (BilsemExamStage) -> Unit,
+    onSelectSimMode: (ExamSimulationMode) -> Unit,
     onStartMixedExam: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -411,7 +578,6 @@ private fun MixedExamBannerCard(
                     colors = listOf(CobaltPrimary, PlumViolet)
                 )
             )
-            .clickable(onClick = onStartMixedExam)
             .padding(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -428,17 +594,53 @@ private fun MixedExamBannerCard(
                     )
                 }
                 Text(
-                    text = stringResource(R.string.mixed_exam_title),
+                    text = selectedStage.titleTr,
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White
                 )
             }
             Text(
-                text = "10 zeka alanından $questionCount çözümlü soru!",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "${selectedStage.descTr} · $questionCount soru",
+                style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.92f)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+
+            // BİLSEM Aşaması seçimi
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                BilsemExamStage.entries.forEach { stage ->
+                    val active = selectedStage == stage
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (active) AmberSecondary else Color.White.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .tvFocusHighlight(cornerRadius = 10.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelectStage(stage) }
+                            .testTag("exam_stage_${stage.name}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                            Text(
+                                text = stage.shortLabelTr,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (active) OnAmberContainer else Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Zorluk seçimi
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 val options: List<Pair<DifficultyLevel?, String>> = listOf(
                     null to "Karma",
                     DifficultyLevel.EASY to "Kolay",
@@ -451,20 +653,74 @@ private fun MixedExamBannerCard(
                         shape = RoundedCornerShape(10.dp),
                         color = if (active) AmberSecondary else Color.White.copy(alpha = 0.18f),
                         modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                             .tvFocusHighlight(cornerRadius = 10.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { onSelectDifficulty(diff) }
                             .testTag("mixed_diff_${diff?.name ?: "all"}")
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (active) OnAmberContainer else Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) OnAmberContainer else Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
+
+            // Çalışma / Sınav Modu seçimi
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ExamSimulationMode.entries.forEach { mode ->
+                    val active = selectedSimMode == mode
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (active) AmberSecondary else Color.White.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .tvFocusHighlight(cornerRadius = 10.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelectSimMode(mode) }
+                            .testTag("sim_mode_${mode.name}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            if (mode != ExamSimulationMode.UNTIMED_LEARNING) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Timer,
+                                    contentDescription = null,
+                                    tint = if (active) OnAmberContainer else Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(3.dp))
+                            }
+                            Text(
+                                text = mode.titleTr,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (active) OnAmberContainer else Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = selectedSimMode.descTr,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.88f)
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -488,13 +744,20 @@ private fun MixedExamBannerCard(
                     ),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 48.dp)
                         .tvFocusHighlight(cornerRadius = 50.dp, focusColor = Color.White)
                         .testTag("start_mixed_exam_button")
                 ) {
                     Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = stringResource(R.string.start_now), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = when (selectedSimMode) {
+                            ExamSimulationMode.REAL_EXAM_SIMULATION -> "Gerçek Sınavı Başlat"
+                            ExamSimulationMode.TIMED_LEARNING -> "Süreli Başlat"
+                            ExamSimulationMode.UNTIMED_LEARNING -> stringResource(R.string.start_now)
+                        },
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }
@@ -504,6 +767,7 @@ private fun MixedExamBannerCard(
 @Composable
 private fun PastExamBannerCard(
     questionCount: Int,
+    selectedSimMode: ExamSimulationMode,
     onStartPastExam: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -540,14 +804,23 @@ private fun PastExamBannerCard(
                 )
             }
             Text(
-                text = "2018–2025 BİLSEM 1. sınıf sınav kalıplarından $questionCount çözümlü soru.",
+                text = "2018–2025 BİLSEM 1. sınıf sınav kalıplarından özgün $questionCount çözümlü soru.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.94f)
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.2f)) {
+                    Text(
+                        text = selectedSimMode.titleTr,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
                 Button(
                     onClick = onStartPastExam,
                     colors = ButtonDefaults.buttonColors(
@@ -556,13 +829,17 @@ private fun PastExamBannerCard(
                     ),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 48.dp)
                         .tvFocusHighlight(cornerRadius = 50.dp, focusColor = AmberSecondary)
                         .testTag("start_past_exam_button")
                 ) {
                     Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Sınavı Başlat", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = if (selectedSimMode == ExamSimulationMode.UNTIMED_LEARNING) "Sınavı Başlat"
+                        else "${selectedSimMode.titleTr} Başlat",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }
@@ -634,7 +911,36 @@ private fun CategoryCard(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = category.containerColor
+                    ) {
+                        Text(
+                            text = category.intelligenceAreaTr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = category.accentColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text(
+                            text = category.officialStageLabelTr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
                 Text(
                     text = category.titleTr,
                     style = MaterialTheme.typography.titleMedium,
@@ -662,7 +968,7 @@ private fun CategoryCard(
                         color = if (isSelected) category.accentColor else category.containerColor.copy(alpha = 0.6f),
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp)
+                            .heightIn(min = 48.dp)
                             .tvFocusHighlight(cornerRadius = 10.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { onSelectLevel(lvl) }

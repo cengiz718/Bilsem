@@ -30,9 +30,50 @@ enum class DifficultyLevel(val levelInt: Int, val labelTr: String) {
     }
 }
 
+enum class BilsemExamStage(
+    val titleTr: String,
+    val shortLabelTr: String,
+    val descTr: String
+) {
+    ALL_AREAS(
+        titleTr = "Tam Karma (10 Alan)",
+        shortLabelTr = "Tam Karma",
+        descTr = "Tüm 10 zeka alanından dengeli çalışma"
+    ),
+    PRE_ASSESSMENT(
+        titleTr = "Ön Değerlendirme Modu",
+        shortLabelTr = "Ön Değerlendirme",
+        descTr = "1. Aşama: Görsel algı, örüntü, matris, gölge, simetri, şifre ve dikkat"
+    ),
+    INDIVIDUAL_ASSESSMENT(
+        titleTr = "Bireysel Değerlendirme Modu",
+        shortLabelTr = "Bireysel Değ.",
+        descTr = "2. Aşama: Hafıza, 3D küp sayma, döndürme, mantık ve akıl yürütme"
+    )
+}
+
+enum class ExamSimulationMode(
+    val titleTr: String,
+    val descTr: String
+) {
+    UNTIMED_LEARNING(
+        titleTr = "Süre Baskısız",
+        descTr = "Zaman sınırı yok · İpucu ve çözüm mantığı açık"
+    ),
+    TIMED_LEARNING(
+        titleTr = "Süreli Öğrenme",
+        descTr = "Geri sayımlı süre · Anında çözüm mantığı"
+    ),
+    REAL_EXAM_SIMULATION(
+        titleTr = "Gerçek Sınav",
+        descTr = "Süreli sınav · İpucu kapalı · Çözümler sınav sonunda"
+    )
+}
+
 enum class BilsemCategory(
     val id: String,
     val titleTr: String,
+    val intelligenceAreaTr: String,
     val subtitleTr: String,
     val accentColor: Color,
     val containerColor: Color
@@ -40,6 +81,7 @@ enum class BilsemCategory(
     PATTERN(
         id = "pattern",
         titleTr = "Örüntü Tamamlama",
+        intelligenceAreaTr = "Örüntü",
         subtitleTr = "Sıradaki şekli keşfet",
         accentColor = CobaltPrimary,
         containerColor = CobaltContainer
@@ -47,6 +89,7 @@ enum class BilsemCategory(
     MATRIX(
         id = "matrix",
         titleTr = "Matris Mantığı",
+        intelligenceAreaTr = "Mantık",
         subtitleTr = "Tablodaki eksik parçayı bul",
         accentColor = PlumViolet,
         containerColor = PlumContainer
@@ -54,6 +97,7 @@ enum class BilsemCategory(
     ODD_ONE_OUT(
         id = "odd_one_out",
         titleTr = "Farklı Olanı Bul",
+        intelligenceAreaTr = "Dikkat",
         subtitleTr = "Kurala uymayan şekli seç",
         accentColor = CoralError,
         containerColor = CoralContainer
@@ -61,6 +105,7 @@ enum class BilsemCategory(
     SHADOW(
         id = "shadow",
         titleTr = "Gölge Eşleştirme",
+        intelligenceAreaTr = "Görsel Algı",
         subtitleTr = "Resmin gerçek gölgesini yakala",
         accentColor = OrangeWarm,
         containerColor = OrangeContainer
@@ -68,6 +113,7 @@ enum class BilsemCategory(
     SYMMETRY(
         id = "symmetry",
         titleTr = "Ayna Simetrisi",
+        intelligenceAreaTr = "Uzamsal Düşünme",
         subtitleTr = "Aynadaki yansımayı bul",
         accentColor = SkyCyan,
         containerColor = SkyContainer
@@ -75,6 +121,7 @@ enum class BilsemCategory(
     MEMORY(
         id = "memory",
         titleTr = "Hafıza Oyunu",
+        intelligenceAreaTr = "Hafıza",
         subtitleTr = "Şekilleri aklında tut",
         accentColor = MintTertiary,
         containerColor = MintContainer
@@ -82,6 +129,7 @@ enum class BilsemCategory(
     PART_WHOLE(
         id = "part_whole",
         titleTr = "Parça - Bütün",
+        intelligenceAreaTr = "Problem Çözme",
         subtitleTr = "Desendeki eksik köşeyi tamamla",
         accentColor = CobaltPrimary,
         containerColor = CobaltContainer
@@ -89,6 +137,7 @@ enum class BilsemCategory(
     CODING(
         id = "coding",
         titleTr = "Şifre Çözme",
+        intelligenceAreaTr = "Sözel Akıl Yürütme",
         subtitleTr = "Sembollerin gizli şifresini bul",
         accentColor = PlumViolet,
         containerColor = PlumContainer
@@ -96,6 +145,7 @@ enum class BilsemCategory(
     ROTATION(
         id = "rotation",
         titleTr = "Şekli Döndürme",
+        intelligenceAreaTr = "Yaratıcı Düşünme",
         subtitleTr = "Dönüş sonrası şekli hayal et",
         accentColor = SkyCyan,
         containerColor = SkyContainer
@@ -103,10 +153,28 @@ enum class BilsemCategory(
     CUBE_COUNTING(
         id = "cube_counting",
         titleTr = "Küp Sayma",
+        intelligenceAreaTr = "Sayısal Düşünme",
         subtitleTr = "3 boyutlu küpleri say",
         accentColor = OrangeWarm,
         containerColor = OrangeContainer
-    )
+    );
+
+    fun belongsToStage(stage: BilsemExamStage): Boolean = when (stage) {
+        BilsemExamStage.ALL_AREAS -> true
+        BilsemExamStage.PRE_ASSESSMENT -> this in setOf(
+            PATTERN, MATRIX, ODD_ONE_OUT, SHADOW, SYMMETRY, PART_WHOLE, CODING
+        )
+        BilsemExamStage.INDIVIDUAL_ASSESSMENT -> this in setOf(
+            MEMORY, CUBE_COUNTING, ROTATION, MATRIX, CODING
+        )
+    }
+
+    val officialStageLabelTr: String
+        get() = when {
+            this in setOf(MEMORY, CUBE_COUNTING, ROTATION) -> "Bireysel Değ."
+            this in setOf(MATRIX, CODING) -> "Ön + Bireysel"
+            else -> "Ön Değerlendirme"
+        }
 }
 
 enum class ShapeKind(val trName: String) {
@@ -269,6 +337,8 @@ object BadgeCatalog {
         BadgeInfo("coding_wizard", "Şifre Çözücü", "Görsel şifreleri ustaca çözdün.", PlumViolet),
         BadgeInfo("rotation_master", "Döndürme Ustası", "Şekillerin dönüş yönünü doğru bildin.", SkyCyan),
         BadgeInfo("cube_counter", "Küp Mühendisi", "3 boyutlu küpleri kusursuz saydın.", OrangeWarm),
+        BadgeInfo("timed_hero", "Zaman Yarışçısı", "Süreli BİLSEM Denemesini başarıyla tamamladın.", CoralError),
+        BadgeInfo("weekly_consistent", "Haftalık Çalışkan", "Son 7 günde en az 5 çalışma tamamladın.", MintTertiary),
         BadgeInfo("bilsem_champion", "BİLSEM Şampiyonu", "Karışık Deneme Sınavında yüksek puan aldın!", AmberSecondary)
     )
 }

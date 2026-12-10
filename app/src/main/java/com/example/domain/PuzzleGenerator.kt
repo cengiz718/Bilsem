@@ -99,9 +99,24 @@ object PuzzleGenerator {
         pastExamOnly: Boolean = false,
         count: Int = 20,
         seed: Long = System.currentTimeMillis()
+    ): List<BilsemQuestion> = generateExamByStage(
+        stage = BilsemExamStage.ALL_AREAS,
+        difficultyFilter = difficultyFilter,
+        pastExamOnly = pastExamOnly,
+        count = count,
+        seed = seed
+    )
+
+    fun generateExamByStage(
+        stage: BilsemExamStage,
+        difficultyFilter: DifficultyLevel? = null,
+        pastExamOnly: Boolean = false,
+        count: Int = 20,
+        seed: Long = System.currentTimeMillis()
     ): List<BilsemQuestion> {
         val rng = Random(seed)
-        val categories = BilsemCategory.entries
+        val categories = BilsemCategory.entries.filter { it.belongsToStage(stage) }
+            .ifEmpty { BilsemCategory.entries }
         val seenSignatures = HashSet<String>()
         val results = mutableListOf<BilsemQuestion>()
         var attempt = 0

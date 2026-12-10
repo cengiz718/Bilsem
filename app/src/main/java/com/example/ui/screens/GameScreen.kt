@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -78,13 +80,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DisplayFitMode
 import com.example.domain.BilsemQuestion
 import com.example.domain.MirrorAxis
 import com.example.domain.PuzzlePromptVisual
@@ -104,11 +114,14 @@ import com.example.ui.viewmodel.GameSessionState
 @Composable
 fun GameScreen(
     state: GameSessionState,
+    fitMode: DisplayFitMode = DisplayFitMode.AUTO,
     onSelectOption: (Int) -> Unit,
     onToggleHint: () -> Unit,
     onRevealSolution: () -> Unit,
     onSpeakQuestion: (String) -> Unit,
     onSkipMemoryStudy: () -> Unit,
+    onSetTimerPaused: (Boolean) -> Unit,
+    onAutoFinished: () -> Unit,
     onNextOrFinish: () -> Unit,
     onExitConfirmed: () -> Unit
 ) {
@@ -119,6 +132,16 @@ fun GameScreen(
     val firstOptionFocus = remember { FocusRequester() }
     val nextButtonFocus = remember { FocusRequester() }
     val memoryReadyFocus = remember { FocusRequester() }
+
+    LaunchedEffect(state.isFinished) {
+        if (state.isFinished) {
+            onAutoFinished()
+        }
+    }
+
+    LaunchedEffect(showExitDialog) {
+        onSetTimerPaused(showExitDialog)
+    }
 
     LaunchedEffect(state.currentIndex, state.isMemoryStudyPhase, state.isAnswerRevealed) {
         if (state.isAnswerRevealed) {
@@ -165,12 +188,43 @@ fun GameScreen(
         )
     }
 
+    val config = LocalConfiguration.current
+    val isSystemTv = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type != KeyEventType.KeyDown || showExitDialog || question == null) {
+                    return@onPreviewKeyEvent false
+                }
+                when (keyEvent.key) {
+                    Key.One, Key.NumPad1 -> if (!state.isMemoryStudyPhase && !state.isAnswerRevealed) {
+                        onSelectOption(0); true
+                    } else false
+                    Key.Two, Key.NumPad2 -> if (!state.isMemoryStudyPhase && !state.isAnswerRevealed) {
+                        onSelectOption(1); true
+                    } else false
+                    Key.Three, Key.NumPad3 -> if (!state.isMemoryStudyPhase && !state.isAnswerRevealed) {
+                        onSelectOption(2); true
+                    } else false
+                    Key.Four, Key.NumPad4 -> if (!state.isMemoryStudyPhase && !state.isAnswerRevealed) {
+                        onSelectOption(3); true
+                    } else false
+                    Key.S, Key.MediaPlayPause, Key.MediaPlay -> {
+                        val text = if (state.isAnswerRevealed) question.solutionSteps.joinToString(" ") else question.questionText
+                        onSpeakQuestion(text)
+                        true
+                    }
+                    Key.H, Key.I, Key.Menu, Key.Info -> if (!state.isMemoryStudyPhase && !state.isAnswerRevealed) {
+                        onToggleHint(); true
+                    } else false
+                    else -> false
+                }
+            },
         contentAlignment = Alignment.TopCenter
     ) {
         if (question == null) return@Box
@@ -178,47 +232,63 @@ fun GameScreen(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 1080.dp)
-                .padding(horizontal = 18.dp, vertical = 12.dp)
+                .widthIn(max = 1140.dp)
         ) {
-            val isWideTvLayout = maxWidth >= 700.dp
+            val useTvOverscan = fitMode == DisplayFitMode.TV_OVERSCAN ||
+                (fitMode == DisplayFitMode.AUTO && (isSystemTv || (maxWidth >= 820.dp && maxHeight <= 680.dp)))
+            val isWideTvLayout = maxWidth >= 680.dp
+            val outerPadH = if (useTvOverscan) 28.dp else 14.dp
+            val outerPadV = if (useTvOverscan) 16.dp else 10.dp
+            val compactAuto = fitMode == DisplayFitMode.COMPACT || maxHeight < 640.dp
+
+            val dynamicOptionHeight = if (isWideTvLayout) {
+                ((maxHeight - 160.dp) / 2f).coerceIn(84.dp, 134.dp)
+            } else {
+                ((maxHeight - 380.dp) / 2f).coerceIn(82.dp, 126.dp)
+            }
 
             Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = outerPadH, vertical = outerPadV),
+                verticalArrangement = Arrangement.spacedBy(if (compactAuto) 8.dp else 12.dp)
             ) {
                 GameTopBar(
                     currentStep = state.currentIndex + 1,
                     totalSteps = state.questions.size,
                     correctCount = state.correctCount,
+                    isTimedMode = state.isTimedMode,
+                    remainingSeconds = state.remainingSeconds,
+                    elapsedSeconds = state.elapsedSeconds,
                     onCloseClick = { showExitDialog = true }
                 )
 
                 if (isWideTvLayout) {
-                    // Mi Box / Tablet Landscape side-by-side layout
+                    // Mi Box / TV / Tablet Landscape auto-fitted side-by-side layout
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             QuestionHeaderCard(
                                 question = question,
                                 isMemoryStudyPhase = state.isMemoryStudyPhase,
                                 showHint = state.showHint,
                                 isAnswerRevealed = state.isAnswerRevealed,
+                                isRealExamSimulation = state.isRealExamSimulation,
                                 onToggleHint = onToggleHint,
                                 onRevealSolution = onRevealSolution,
                                 onSpeakQuestion = { onSpeakQuestion(question.questionText) }
                             )
                             HintBanner(
-                                visible = state.showHint && !state.isMemoryStudyPhase && !state.isAnswerRevealed,
+                                visible = state.showHint && !state.isMemoryStudyPhase && !state.isAnswerRevealed && !state.isRealExamSimulation,
                                 hintText = question.hintText,
                                 onRevealSolution = onRevealSolution
                             )
@@ -235,13 +305,15 @@ fun GameScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (!state.isMemoryStudyPhase) {
                                 OptionsGrid(
                                     question = question,
                                     selectedOptionIndex = state.selectedOptionIndex,
                                     isAnswerRevealed = state.isAnswerRevealed,
+                                    isRealExamSimulation = state.isRealExamSimulation,
+                                    optionHeight = dynamicOptionHeight,
                                     firstOptionFocus = firstOptionFocus,
                                     onSelectOption = { optIdx ->
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -250,7 +322,7 @@ fun GameScreen(
                                 )
                             }
                             SolutionFeedbackCard(
-                                visible = state.isAnswerRevealed,
+                                visible = state.isAnswerRevealed && !state.isRealExamSimulation,
                                 isCorrect = state.isCorrectSelection,
                                 question = question,
                                 isLastQuestion = state.currentIndex + 1 >= state.questions.size,
@@ -263,24 +335,25 @@ fun GameScreen(
                         }
                     }
                 } else {
-                    // Phone vertical layout
+                    // Phone vertical auto-fitted layout
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (compactAuto) 8.dp else 12.dp)
                     ) {
                         QuestionHeaderCard(
                             question = question,
                             isMemoryStudyPhase = state.isMemoryStudyPhase,
                             showHint = state.showHint,
                             isAnswerRevealed = state.isAnswerRevealed,
+                            isRealExamSimulation = state.isRealExamSimulation,
                             onToggleHint = onToggleHint,
                             onRevealSolution = onRevealSolution,
                             onSpeakQuestion = { onSpeakQuestion(question.questionText) }
                         )
                         HintBanner(
-                            visible = state.showHint && !state.isMemoryStudyPhase && !state.isAnswerRevealed,
+                            visible = state.showHint && !state.isMemoryStudyPhase && !state.isAnswerRevealed && !state.isRealExamSimulation,
                             hintText = question.hintText,
                             onRevealSolution = onRevealSolution
                         )
@@ -296,6 +369,8 @@ fun GameScreen(
                                 question = question,
                                 selectedOptionIndex = state.selectedOptionIndex,
                                 isAnswerRevealed = state.isAnswerRevealed,
+                                isRealExamSimulation = state.isRealExamSimulation,
+                                optionHeight = dynamicOptionHeight,
                                 firstOptionFocus = firstOptionFocus,
                                 onSelectOption = { optIdx ->
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -306,7 +381,7 @@ fun GameScreen(
                     }
 
                     SolutionFeedbackCard(
-                        visible = state.isAnswerRevealed,
+                        visible = state.isAnswerRevealed && !state.isRealExamSimulation,
                         isCorrect = state.isCorrectSelection,
                         question = question,
                         isLastQuestion = state.currentIndex + 1 >= state.questions.size,
@@ -388,6 +463,8 @@ private fun OptionsGrid(
     question: BilsemQuestion,
     selectedOptionIndex: Int?,
     isAnswerRevealed: Boolean,
+    isRealExamSimulation: Boolean,
+    optionHeight: Dp,
     firstOptionFocus: FocusRequester,
     onSelectOption: (Int) -> Unit
 ) {
@@ -411,12 +488,14 @@ private fun OptionsGrid(
                         )
 
                         val borderColor = when {
+                            isRealExamSimulation && isSelected -> MaterialTheme.colorScheme.primary
                             !isAnswerRevealed -> MaterialTheme.colorScheme.outline
                             isCorrectOption -> MintTertiary
                             isSelected -> CoralError
                             else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                         }
                         val bgColor = when {
+                            isRealExamSimulation && isSelected -> MaterialTheme.colorScheme.primaryContainer
                             !isAnswerRevealed -> MaterialTheme.colorScheme.surface
                             isCorrectOption -> MintContainer
                             isSelected -> CoralContainer
@@ -429,7 +508,7 @@ private fun OptionsGrid(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(126.dp)
+                                .height(optionHeight)
                                 .scale(scale)
                                 .then(if (optIdx == 0) Modifier.focusRequester(firstOptionFocus) else Modifier)
                                 .tvFocusHighlight(cornerRadius = 20.dp)
@@ -533,8 +612,8 @@ private fun SolutionFeedbackCard(
                     IconButton(
                         onClick = onSpeakSolution,
                         modifier = Modifier
-                            .size(36.dp)
-                            .tvFocusHighlight(cornerRadius = 18.dp)
+                            .size(48.dp)
+                            .tvFocusHighlight(cornerRadius = 24.dp)
                             .testTag("speak_solution_button")
                     ) {
                         Icon(
@@ -588,12 +667,15 @@ private fun GameTopBar(
     currentStep: Int,
     totalSteps: Int,
     correctCount: Int,
+    isTimedMode: Boolean,
+    remainingSeconds: Int,
+    elapsedSeconds: Int,
     onCloseClick: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         IconButton(
             onClick = onCloseClick,
@@ -626,9 +708,50 @@ private fun GameTopBar(
             )
         }
 
+        val displaySecs = if (isTimedMode) remainingSeconds else elapsedSeconds
+        val mm = displaySecs / 60
+        val ss = displaySecs % 60
+        val timeText = "%02d:%02d".format(mm, ss)
+        val timerBg = when {
+            isTimedMode && remainingSeconds <= 30 -> CoralContainer
+            isTimedMode && remainingSeconds <= 90 -> AmberContainer
+            isTimedMode -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        }
+        val timerFg = when {
+            isTimedMode && remainingSeconds <= 30 -> OnCoralContainer
+            isTimedMode && remainingSeconds <= 90 -> OnAmberContainer
+            isTimedMode -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = timerBg,
+            modifier = Modifier.testTag("game_timer_badge")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Timer,
+                    contentDescription = null,
+                    tint = timerFg,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = timerFg
+                )
+            }
+        }
+
         Surface(shape = RoundedCornerShape(50), color = AmberContainer) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -654,6 +777,7 @@ private fun QuestionHeaderCard(
     isMemoryStudyPhase: Boolean,
     showHint: Boolean,
     isAnswerRevealed: Boolean,
+    isRealExamSimulation: Boolean,
     onToggleHint: () -> Unit,
     onRevealSolution: () -> Unit,
     onSpeakQuestion: () -> Unit
@@ -694,7 +818,7 @@ private fun QuestionHeaderCard(
                     }
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Text(
-                            text = "${question.difficulty.labelTr} · #${question.questionNumber}",
+                            text = if (isRealExamSimulation) "Gerçek Sınav" else "${question.difficulty.labelTr} · #${question.questionNumber}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -706,18 +830,18 @@ private fun QuestionHeaderCard(
                     FilledTonalIconButton(
                         onClick = onSpeakQuestion,
                         modifier = Modifier
-                            .size(40.dp)
-                            .tvFocusHighlight(cornerRadius = 20.dp)
+                            .size(48.dp)
+                            .tvFocusHighlight(cornerRadius = 24.dp)
                             .testTag("speak_question_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                             contentDescription = stringResource(R.string.listen_button),
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
-                    if (!isMemoryStudyPhase && !isAnswerRevealed) {
+                    if (!isMemoryStudyPhase && !isAnswerRevealed && !isRealExamSimulation) {
                         FilledTonalIconButton(
                             onClick = onToggleHint,
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -725,27 +849,27 @@ private fun QuestionHeaderCard(
                                 contentColor = if (showHint) Color.White else OnAmberContainer
                             ),
                             modifier = Modifier
-                                .size(40.dp)
-                                .tvFocusHighlight(cornerRadius = 20.dp)
+                                .size(48.dp)
+                                .tvFocusHighlight(cornerRadius = 24.dp)
                                 .testTag("hint_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Lightbulb,
                                 contentDescription = stringResource(R.string.hint_button),
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                         FilledTonalIconButton(
                             onClick = onRevealSolution,
                             modifier = Modifier
-                                .size(40.dp)
-                                .tvFocusHighlight(cornerRadius = 20.dp)
+                                .size(48.dp)
+                                .tvFocusHighlight(cornerRadius = 24.dp)
                                 .testTag("header_solution_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoStories,
                                 contentDescription = stringResource(R.string.show_solution),
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
